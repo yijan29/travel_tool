@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  base: '/my-travel-pwa/',
+  base: '/travel_tool/',
   plugins: [
     react(),
     tailwindcss(),
@@ -19,8 +19,8 @@ export default defineConfig({
         background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'portrait',
-        scope: '/my-travel-pwa/',
-        start_url: '/my-travel-pwa/',
+        scope: '/travel_tool/',
+        start_url: '/travel_tool/',
         icons: [
           {
             src: 'icons/icon-192.png',
