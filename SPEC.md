@@ -72,6 +72,7 @@ my-travel-pwa/
 | `default_exchange_rate` | Number | 預設換算台幣匯率 | `0.024` |
 | `start_date` / `end_date` | String | 出發與回程日期 (YYYY-MM-DD) | `2026-05-15` / `2026-05-19` |
 | `status` | String | 狀態（`active` / `archived`） | `active` |
+| `members` | String | 旅伴名單，逗號分隔（記帳分帳用） | `小明,小華,阿美` |
 
 ### 1. `Itinerary`（每週與單日行程＋交通接駁）
 | 欄位名稱 | 類型 | 說明 | 範例 |
@@ -94,7 +95,8 @@ my-travel-pwa/
 * 欄位：`id`, **`trip_id`**, `check_in_date`, `check_out_date`, `hotel_name`, `local_address`, `booking_ref`, `wifi_password`, `lat`, `lng`, `notes`。
 
 ### 3. `Expenses`（背包客預算控管與現場記帳）
-* 欄位：`id`, **`trip_id`**, `date`, `day_num`, `item_name`, `category`（食/宿/行/門票/購物/其他）, `amount_local`, `currency`, `exchange_rate`, `payment_method`（現金/信用卡/IC卡/行動支付）。
+* 欄位：`id`, **`trip_id`**, `date`, `day_num`, `item_name`, `category`（食/宿/行/門票/購物/其他）, `amount_local`, `currency`, `exchange_rate`, `payment_method`（現金/信用卡/IC卡/行動支付）, `paid_by`（付款人）, `split_with`（平分的人，逗號分隔）。
+* `Trips.members`、`Expenses.paid_by`、`Expenses.split_with` 為後來新增的欄位：舊版試算表不必手動加表頭，GAS 第一次寫入時會自動補在最右邊。
 
 ### 4. `Checklist`（行前打包與待辦清單）
 * 欄位：`id`, **`trip_id`**, `category`（證件金錢/電子3C/衣物日用/常備藥品/其他）, `item_name`, `is_packed`, `note`。
@@ -129,7 +131,7 @@ my-travel-pwa/
   1. **行程（每週總覽＋單日時間軸）**：支援切換 Day 1~N、當地與台灣雙時區同步顯示、**交通接駁提示（`transit_note`）**、自動起點導航、內嵌當日精選照片列、狀態切換與完整 CRUD。
   2. **地圖與景點池**：整合 `@vis.gl/react-google-maps`（`AdvancedMarker` + `Pin`），顯示當日行程（藍色編號圖釘）與爬蟲推薦景點（橘色圖釘），支援一鍵加入單日行程。
   3. **住宿大字卡**：顯示入住資訊與完整 CRUD，點擊「給司機看」全螢幕放大當地語言地址（`local_address`）。
-  4. **預算記帳**：支援多幣別快速記帳、編輯／刪除，自動依匯率換算台幣總支出與各類別佔比長條圖。
+  4. **預算記帳**：支援多幣別快速記帳、編輯／刪除，自動依匯率換算台幣總支出與各類別佔比長條圖；可設定旅伴、每筆選擇付款人與平分對象，自動算出每人應分攤金額與最少筆數的還款清單。
   5. **打包與相簿**：行前打包分類勾選清單（進度條顯示完成度）＋ 每日精選照片牆與直接上傳。
 
 ### Phase 2：串接 Google Sheets + GAS 後端（全功能 CRUD、離線補同步與隱私鎖定）

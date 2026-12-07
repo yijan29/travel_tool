@@ -1,11 +1,23 @@
 import { useMemo, useState } from 'react';
-import { CreditCard, Edit3, Plus, Trash2, TrendingUp, X } from 'lucide-react';
+import {
+  ArrowRight,
+  CreditCard,
+  Edit3,
+  HandCoins,
+  Plus,
+  Trash2,
+  TrendingUp,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import type {
   ExpenseCategory,
   ExpenseItem,
   PaymentMethod,
   TripItem,
 } from '../types/travel';
+import { computeSettlement, joinNames, parseNames } from '../utils/split';
 
 interface BudgetPageProps {
   activeTrip: TripItem;
@@ -14,7 +26,10 @@ interface BudgetPageProps {
   onCreate: (item: Omit<ExpenseItem, 'id' | 'trip_id'>) => Promise<void>;
   onUpdate: (item: ExpenseItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onUpdateTrip: (trip: TripItem) => Promise<void>;
 }
+
+const formatTwd = (n: number) => `NT$ ${Math.round(n).toLocaleString()}`;
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   '食',
@@ -56,7 +71,13 @@ export function BudgetPage({
   onCreate,
   onUpdate,
   onDelete,
+  onUpdateTrip,
 }: BudgetPageProps) {
+  const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
+  const [newMember, setNewMember] = useState('');
+  const [paidBy, setPaidBy] = useState('');
+  const [splitWith, setSplitWith] = useState<string[]>([]);
+  const [formError, setFormError] = useState('');
   const [filterDay, setFilterDay] = useState<'all' | number>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
@@ -82,6 +103,11 @@ export function BudgetPage({
     setPaymentMethod('現金');
     setDayNum(selectedDay);
     setDate(activeTrip.start_date || new Date().toISOString().slice(0, 10));
+    // 付款人預設沿用上一筆，分攤預設全部旅伴
+    const lastPayer = expenses.find((e) => e.paid_by)?.paid_by ?? '';
+    setPaidBy(members.includes(lastPayer) ? lastPayer : members[0] ?? '');
+    setSplitWith(members);
+    setFormError('');
     setShowModal(true);
   };
 
@@ -95,7 +121,47 @@ export function BudgetPage({
     setPaymentMethod(exp.payment_method);
     setDayNum(exp.day_num);
     setDate(exp.date || new Date().toISOString().slice(0, 10));
+    const existingSplit = parseNames(exp.split_with);
+    setPaidBy(exp.paid_by || '');
+    setSplitWith(existingSplit.length > 0 ? existingSplit : members);
+    setFormError('');
     setShowModal(true);
+  };
+
+  // 編輯舊紀錄時，名單外的名字（已移除的旅伴）也要能看到與取消
+  const formPeople = useMemo(() => {
+    const extra = [paidBy, ...splitWith].filter((n) => n && !members.includes(n));
+    return [...members, ...Array.from(new Set(extra))];
+  }, [members, paidBy, splitWith]);
+
+  const toggleSplit = (name: string) => {
+    setSplitWith((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
+
+  const saveMembers = (next: string[]) => {
+    void onUpdateTrip({ ...activeTrip, members: joinNames(next) });
+  };
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    const names = parseNames(newMember).filter((n) => !members.includes(n));
+    if (names.length === 0) return;
+    saveMembers([...members, ...names]);
+    setNewMember('');
+  };
+
+  const handleRemoveMember = (name: string) => {
+    const used = expenses.some(
+      (e) => e.paid_by === name || parseNames(e.split_with).includes(name)
+    );
+    const msg = used
+      ? `「${name}」已經出現在記帳紀錄裡，移除後舊紀錄仍會算進結算。確定從旅伴名單移除？`
+      : `確定從旅伴名單移除「${name}」？`;
+    if (window.confirm(msg)) {
+      saveMembers(members.filter((n) => n !== name));
+    }
   };
 
   const filteredExpenses = useMemo(() => {
@@ -124,6 +190,12 @@ export function BudgetPage({
     }).sort((a, b) => b.amount - a.amount);
   }, [filteredExpenses, totalTwd]);
 
+  // 分帳一律以整趟旅程計算，不受天數篩選影響
+  const settlement = useMemo(
+    () => computeSettlement(expenses, members),
+    [expenses, members]
+  );
+
   const dayOptions = useMemo(() => {
     const unique = new Set<number>([1, 2, 3, selectedDay]);
     expenses.forEach((e) => unique.add(e.day_num));
@@ -133,6 +205,12 @@ export function BudgetPage({
   const previewTwd = Math.round(
     (Number(amountLocal) || 0) * (Number(exchangeRate) || 0)
   );
+  const perPersonLocal =
+    splitWith.length > 0 ? (Number(amountLocal) || 0) / splitWith.length : 0;
+  const perPersonTwd =
+    splitWith.length > 0
+      ? ((Number(amountLocal) || 0) * (Number(exchangeRate) || 0)) / splitWith.length
+      : 0;
 
   const handleCurrencyChange = (nextCurrency: string) => {
     setCurrency(nextCurrency);
@@ -148,6 +226,17 @@ export function BudgetPage({
     if (!itemName.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return;
     }
+    if (formPeople.length > 0) {
+      if (!paidBy) {
+        setFormError('請選擇是誰付的錢');
+        return;
+      }
+      if (splitWith.length === 0) {
+        setFormError('請至少選一個人分攤');
+        return;
+      }
+    }
+    setFormError('');
 
     const payload: Omit<ExpenseItem, 'id' | 'trip_id'> = {
       date,
@@ -158,6 +247,9 @@ export function BudgetPage({
       currency,
       exchange_rate: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : 1,
       payment_method: paymentMethod,
+      paid_by: paidBy,
+      // 依旅伴名單順序儲存，名單外的名字排在後面
+      split_with: joinNames(formPeople.filter((n) => splitWith.includes(n))),
     };
 
     if (editingExpense) {
@@ -202,6 +294,134 @@ export function BudgetPage({
           共 {filteredExpenses.length} 筆消費 · 依每筆匯率即時換算台幣
         </p>
       </div>
+
+      {/* Members & settlement (whole trip) */}
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex items-center justify-between">
+          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Users className="h-3.5 w-3.5" />
+            旅伴與分帳結算
+          </h3>
+          <span className="text-[11px] text-slate-400">全旅程 · 台幣計</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {members.map((name) => (
+            <span
+              key={name}
+              className="inline-flex items-center gap-1 rounded-full bg-teal-50 py-1 pl-3 pr-1.5 text-xs font-semibold text-teal-800"
+            >
+              {name}
+              <button
+                type="button"
+                onClick={() => handleRemoveMember(name)}
+                className="rounded-full p-0.5 text-teal-500 hover:bg-teal-100 hover:text-teal-800"
+                aria-label={`移除旅伴 ${name}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          <form onSubmit={handleAddMember} className="flex items-center gap-1">
+            <input
+              type="text"
+              value={newMember}
+              onChange={(e) => setNewMember(e.target.value)}
+              placeholder={members.length === 0 ? '輸入旅伴名字，例：小明,小華' : '新增旅伴'}
+              className="w-40 rounded-full border border-slate-200 px-3 py-1 text-xs focus:border-teal-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-full bg-slate-900 p-1.5 text-white hover:bg-slate-700"
+              aria-label="新增旅伴"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </div>
+
+        {members.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            先加入一起出遊的旅伴，記帳時就能選誰付錢、哪些人平分，這裡會自動算出每個人該出多少。
+          </p>
+        ) : (
+          <>
+            <div className="overflow-hidden rounded-xl border border-slate-100">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-semibold">旅伴</th>
+                    <th className="px-2 py-2 text-right font-semibold">已付</th>
+                    <th className="px-2 py-2 text-right font-semibold">應分攤</th>
+                    <th className="px-3 py-2 text-right font-semibold">差額</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {settlement.balances.map((p) => {
+                    const net = Math.round(p.net);
+                    return (
+                      <tr key={p.name} className="border-t border-slate-100">
+                        <td className="px-3 py-2 font-semibold text-slate-800">{p.name}</td>
+                        <td className="px-2 py-2 text-right font-mono text-slate-600">
+                          {formatTwd(p.paid)}
+                        </td>
+                        <td className="px-2 py-2 text-right font-mono text-slate-900">
+                          {formatTwd(p.share)}
+                        </td>
+                        <td
+                          className={`px-3 py-2 text-right font-mono font-bold ${
+                            net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-slate-400'
+                          }`}
+                        >
+                          {net > 0 ? '+' : net < 0 ? '−' : ''}
+                          {formatTwd(Math.abs(net))}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              差額 = 已付 − 應分攤；正數代表要收回，負數代表要補給別人。
+            </p>
+
+            <div className="space-y-1.5">
+              <h4 className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+                <HandCoins className="h-3.5 w-3.5" />
+                怎麼還錢
+              </h4>
+              {settlement.transfers.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                  {settlement.splitTotal > 0 ? '目前大家都打平了 🎉' : '還沒有可以分帳的紀錄'}
+                </p>
+              ) : (
+                settlement.transfers.map((t) => (
+                  <div
+                    key={`${t.from}-${t.to}`}
+                    className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-xs"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      {t.from}
+                      <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                      {t.to}
+                    </span>
+                    <span className="font-mono font-bold text-amber-800">
+                      {formatTwd(t.amount)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {settlement.unassignedCount > 0 && (
+              <p className="text-[11px] text-amber-700">
+                有 {settlement.unassignedCount} 筆沒有指定付款人或分攤對象，沒有算進結算；點明細的編輯補上即可。
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       {/* Day filter pills */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -290,6 +510,12 @@ export function BudgetPage({
                   <p className="truncate text-sm font-semibold text-slate-900">
                     {exp.item_name}
                   </p>
+                  {exp.paid_by && parseNames(exp.split_with).length > 0 && (
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                      {exp.paid_by} 付 · {parseNames(exp.split_with).length} 人分，每人約{' '}
+                      {formatTwd(twd / parseNames(exp.split_with).length)}
+                    </p>
+                  )}
                 </div>
 
                 <div className="text-right">
@@ -396,6 +622,77 @@ export function BudgetPage({
                   ≈ NT$ {previewTwd.toLocaleString()}
                 </span>
               </div>
+
+              {formPeople.length > 0 ? (
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs text-slate-500">誰付的錢</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {formPeople.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() => setPaidBy(name)}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            paidBy === name
+                              ? 'bg-slate-900 text-white'
+                              : 'border border-slate-200 bg-white text-slate-600'
+                          }`}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-xs text-slate-500">
+                        誰要平分（{splitWith.length} 人）
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSplitWith(splitWith.length === formPeople.length ? [] : formPeople)
+                        }
+                        className="text-[11px] font-semibold text-teal-700"
+                      >
+                        {splitWith.length === formPeople.length ? '全部取消' : '全選'}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {formPeople.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() => toggleSplit(name)}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            splitWith.includes(name)
+                              ? 'bg-teal-700 text-white'
+                              : 'border border-slate-200 bg-white text-slate-500'
+                          }`}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {splitWith.length > 0 && Number(amountLocal) > 0 && (
+                    <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800">
+                      每人 {currency}{' '}
+                      {(Math.round(perPersonLocal * 100) / 100).toLocaleString()}（≈{' '}
+                      {formatTwd(perPersonTwd)}）
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                  想分帳的話，先在記帳頁的「旅伴與分帳結算」加入旅伴。
+                </p>
+              )}
+
+              {formError && (
+                <p className="text-xs font-semibold text-rose-600">{formError}</p>
+              )}
 
               <div className="grid grid-cols-3 gap-2">
                 <div>

@@ -11,6 +11,8 @@ export interface TripItem {
   start_date: string; // YYYY-MM-DD
   end_date: string; // YYYY-MM-DD
   status: TripStatus;
+  /** 旅伴名單，逗號分隔（例：「小明,小華」），供記帳分帳使用 */
+  members?: string;
 }
 
 export type ItineraryStatus = 'planned' | 'done' | 'skipped';
@@ -69,6 +71,10 @@ export interface ExpenseItem {
   currency: string;
   exchange_rate: number;
   payment_method: PaymentMethod;
+  /** 付款人（誰先墊錢） */
+  paid_by?: string;
+  /** 平分這筆的人，逗號分隔 */
+  split_with?: string;
 }
 
 export type ChecklistCategory = '證件金錢' | '電子3C' | '衣物日用' | '常備藥品' | '其他';

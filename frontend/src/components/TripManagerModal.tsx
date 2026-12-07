@@ -129,7 +129,7 @@ export function TripManagerModal({
 
     try {
       if (formMode === 'edit' && editingTrip) {
-        await onUpdateTrip({ ...payload, id: editingTrip.id });
+        await onUpdateTrip({ ...editingTrip, ...payload, id: editingTrip.id });
       } else {
         await onCreateTrip(payload, applyPackingTemplate);
       }

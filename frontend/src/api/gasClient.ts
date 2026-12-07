@@ -59,6 +59,7 @@ function normalizeTrips(raw: Record<string, unknown>[]): TripItem[] {
     start_date: String(item.start_date || ''),
     end_date: String(item.end_date || ''),
     status: item.status === 'archived' ? 'archived' : 'active',
+    members: String(item.members || ''),
   }));
 }
 
@@ -119,6 +120,8 @@ function normalizeExpenses(
     currency: String(item.currency || 'KRW'),
     exchange_rate: Number(item.exchange_rate) || 1,
     payment_method: (item.payment_method as ExpenseItem['payment_method']) || '現金',
+    paid_by: String(item.paid_by || ''),
+    split_with: String(item.split_with || ''),
   }));
 }
 

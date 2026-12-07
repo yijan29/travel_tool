@@ -330,6 +330,7 @@ export function App() {
             onCreate={createExpense}
             onUpdate={updateExpense}
             onDelete={deleteExpense}
+            onUpdateTrip={updateTrip}
           />
         )}
 

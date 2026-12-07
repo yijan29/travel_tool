@@ -53,6 +53,7 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       start_date: '2026-05-15',
       end_date: '2026-05-19',
       status: 'active',
+      members: '小明,小華,阿美',
     },
     {
       id: KYOTO_ID,
@@ -65,6 +66,7 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       start_date: '2026-11-12',
       end_date: '2026-11-14',
       status: 'active',
+      members: '小明,小華',
     },
   ],
   itinerary: [
@@ -295,6 +297,8 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       currency: 'KRW',
       exchange_rate: 0.024,
       payment_method: '信用卡',
+      paid_by: '小明',
+      split_with: '小明,小華,阿美',
     },
     {
       id: 'exp-bs-02',
@@ -307,6 +311,8 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       currency: 'KRW',
       exchange_rate: 0.024,
       payment_method: '信用卡',
+      paid_by: '小華',
+      split_with: '小明,小華',
     },
     {
       id: 'exp-ky-01',
@@ -319,6 +325,8 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       currency: 'JPY',
       exchange_rate: 0.215,
       payment_method: '信用卡',
+      paid_by: '小明',
+      split_with: '小明,小華',
     },
     {
       id: 'exp-ky-02',
@@ -331,6 +339,8 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       currency: 'JPY',
       exchange_rate: 0.215,
       payment_method: 'IC卡',
+      paid_by: '小華',
+      split_with: '小明,小華',
     },
   ],
   checklist: [

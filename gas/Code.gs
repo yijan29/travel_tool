@@ -255,11 +255,28 @@ function readSheetAsObjects_(sheetName) {
     });
 }
 
+// 後來新增的欄位：舊版試算表沒有這些表頭時，寫入前自動補在最右邊
+const OPTIONAL_COLUMNS = {
+  Trips: ['members'],
+  Expenses: ['paid_by', 'split_with'],
+};
+
+function ensureOptionalColumns_(sheet, sheetName, data) {
+  const optional = OPTIONAL_COLUMNS[sheetName] || [];
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  const missing = optional.filter((col) => data[col] !== undefined && headers.indexOf(col) === -1);
+  if (missing.length > 0) {
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+  }
+}
+
 function createRow_(sheetName, data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet) throw new Error('找不到工作表: ' + sheetName);
 
+  ensureOptionalColumns_(sheet, sheetName, data);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   if (!data.id) {
     data.id = sheetName.toLowerCase().slice(0, 3) + '-' + new Date().getTime();
@@ -281,6 +298,7 @@ function updateRowById_(sheetName, data) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet) throw new Error('找不到工作表: ' + sheetName);
 
+  ensureOptionalColumns_(sheet, sheetName, data);
   const values = sheet.getDataRange().getValues();
   const headers = values[0].map((h) => String(h).trim());
   const idColIndex = headers.indexOf('id');
@@ -685,10 +703,11 @@ function seedMultiTripSheets_(overwriteExisting) {
         'start_date',
         'end_date',
         'status',
+        'members',
       ],
       rows: [
-        [BUSAN_ID, '2026 韓國釜山 5 天自由行', '釜山', 'kr', 'Asia/Seoul', 'KRW', 0.024, '2026-05-15', '2026-05-19', 'active'],
-        [KYOTO_ID, '2026 日本京都賞楓（範例）', '京都', 'jp', 'Asia/Tokyo', 'JPY', 0.215, '2026-11-12', '2026-11-14', 'active'],
+        [BUSAN_ID, '2026 韓國釜山 5 天自由行', '釜山', 'kr', 'Asia/Seoul', 'KRW', 0.024, '2026-05-15', '2026-05-19', 'active', '小明,小華,阿美'],
+        [KYOTO_ID, '2026 日本京都賞楓（範例）', '京都', 'jp', 'Asia/Tokyo', 'JPY', 0.215, '2026-11-12', '2026-11-14', 'active', '小明,小華'],
       ],
     },
     {
@@ -769,14 +788,16 @@ function seedMultiTripSheets_(overwriteExisting) {
         'currency',
         'exchange_rate',
         'payment_method',
+        'paid_by',
+        'split_with',
       ],
       rows: [
-        ['exp-bs-01', BUSAN_ID, '2026-05-15', 1, 'Visit Busan Pass 釜山通行證 48H', '門票', 85000, 'KRW', 0.024, '信用卡'],
-        ['exp-bs-02', BUSAN_ID, '2026-05-15', 1, 'WOWPASS 儲值', '行', 50000, 'KRW', 0.024, '現金'],
-        ['exp-bs-03', BUSAN_ID, '2026-05-15', 1, '密陽血腸豬肉湯飯 兩人午餐', '食', 22000, 'KRW', 0.024, '信用卡'],
-        ['exp-bs-04', BUSAN_ID, '2026-05-16', 2, '海雲台天空膠囊列車（雙人車廂）', '門票', 40000, 'KRW', 0.024, '信用卡'],
-        ['exp-ky-01', KYOTO_ID, '2026-11-12', 1, 'HARUKA 關西機場特快車票', '行', 2200, 'JPY', 0.215, '信用卡'],
-        ['exp-ky-02', KYOTO_ID, '2026-11-12', 1, '藍瓶咖啡 手沖＋羊羹', '食', 1120, 'JPY', 0.215, 'IC卡'],
+        ['exp-bs-01', BUSAN_ID, '2026-05-15', 1, 'Visit Busan Pass 釜山通行證 48H', '門票', 85000, 'KRW', 0.024, '信用卡', '小明', '小明,小華,阿美'],
+        ['exp-bs-02', BUSAN_ID, '2026-05-15', 1, 'WOWPASS 儲值', '行', 50000, 'KRW', 0.024, '現金', '小華', '小明,小華,阿美'],
+        ['exp-bs-03', BUSAN_ID, '2026-05-15', 1, '密陽血腸豬肉湯飯 兩人午餐', '食', 22000, 'KRW', 0.024, '信用卡', '阿美', '小明,阿美'],
+        ['exp-bs-04', BUSAN_ID, '2026-05-16', 2, '海雲台天空膠囊列車（雙人車廂）', '門票', 40000, 'KRW', 0.024, '信用卡', '小明', '小明,小華'],
+        ['exp-ky-01', KYOTO_ID, '2026-11-12', 1, 'HARUKA 關西機場特快車票', '行', 2200, 'JPY', 0.215, '信用卡', '小明', '小明,小華'],
+        ['exp-ky-02', KYOTO_ID, '2026-11-12', 1, '藍瓶咖啡 手沖＋羊羹', '食', 1120, 'JPY', 0.215, 'IC卡', '小華', '小明,小華'],
       ],
     },
     {
