@@ -356,7 +356,7 @@ export function ItineraryPage({
                   onClick={() => onSelectDay(day)}
                   className={`shrink-0 rounded-md border-2 border-ink-900 px-3 py-1.5 text-center transition ${
                     isSelected
-                      ? 'bg-retro-red text-white shadow-sm'
+                      ? 'bg-retro-latte text-ink-950 shadow-sm'
                       : 'bg-white text-ink-800 hover:bg-ink-100'
                   }`}
                 >
@@ -366,7 +366,7 @@ export function ItineraryPage({
                   </div>
                   <div
                     className={`mt-1 border-t-2 border-dashed pt-0.5 text-[10px] ${
-                      isSelected ? 'border-white/80 text-white' : 'border-ink-300 text-ink-500'
+                      isSelected ? 'border-ink-950/50 text-ink-950' : 'border-ink-300 text-ink-500'
                     }`}
                   >
                     {dateLabel || '未定日期'}
