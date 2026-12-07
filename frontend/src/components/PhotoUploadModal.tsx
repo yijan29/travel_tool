@@ -100,12 +100,12 @@ export function PhotoUploadModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4">
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/60 p-0 sm:items-center sm:p-4">
         <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Camera className="h-5 w-5 text-teal-700" />
-              <h2 className="text-base font-bold text-slate-900">
+              <Camera className="h-5 w-5 text-brand-700" />
+              <h2 className="text-base font-bold text-ink-900">
                 上傳 Day {dayNum} 精選照片
               </h2>
             </div>
@@ -113,7 +113,7 @@ export function PhotoUploadModal({
               type="button"
               disabled={uploading}
               onClick={onClose}
-              className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-600"
               aria-label="關閉"
             >
               <X className="h-5 w-5" />
@@ -122,7 +122,7 @@ export function PhotoUploadModal({
 
           <form onSubmit={handleSubmit} className="space-y-4 text-sm">
             {/* File picker & preview */}
-            <label className="group flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 transition hover:border-teal-500 hover:bg-teal-50/40">
+            <label className="group flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-ink-300 bg-ink-50 transition hover:border-brand-500 hover:bg-brand-50/40">
               {previewUrl ? (
                 <div className="relative w-full">
                   <img
@@ -131,24 +131,24 @@ export function PhotoUploadModal({
                     className="max-h-60 w-full object-cover"
                   />
                   {editedFile && (
-                    <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-slate-950 shadow-xs">
+                    <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-ink-950 shadow-xs">
                       <Sparkles className="h-3 w-3" />
                       已套用貼圖 / 馬賽克
                     </span>
                   )}
-                  <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/75 px-3 py-1 text-[11px] font-semibold text-white">
+                  <span className="absolute bottom-2 right-2 rounded-full bg-ink-900/75 px-3 py-1 text-[11px] font-semibold text-white">
                     點此更換照片
                   </span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
                     <ImagePlus className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-bold text-slate-700">
+                  <p className="text-sm font-bold text-ink-700">
                     點此選擇照片或開啟相機拍照
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-ink-400">
                     選好後可直接原圖上傳，或點編輯加上貼圖與馬賽克
                   </p>
                 </div>
@@ -179,7 +179,7 @@ export function PhotoUploadModal({
                     type="button"
                     disabled={uploading}
                     onClick={() => setEditedFile(null)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-ink-200 px-3 py-2.5 text-xs font-semibold text-ink-600 hover:bg-ink-50"
                     title="捨棄編輯並還原原圖"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -191,14 +191,14 @@ export function PhotoUploadModal({
 
             {/* Optional bind to itinerary item */}
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
+              <label className="mb-1 block text-xs font-bold text-ink-700">
                 關聯到哪個行程點（選填）
               </label>
               <select
                 value={itineraryId}
                 onChange={(e) => setItineraryId(e.target.value)}
                 disabled={uploading}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-xs font-medium text-ink-800 focus:border-brand-600 focus:outline-none"
               >
                 <option value="">不指定（歸類於 Day {dayNum} 當日相簿）</option>
                 {dayItinerary.map((item) => (
@@ -211,7 +211,7 @@ export function PhotoUploadModal({
 
             {/* Caption */}
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
+              <label className="mb-1 block text-xs font-bold text-ink-700">
                 照片說明 / 心得（選填，匯出遊記會帶入）
               </label>
               <input
@@ -220,7 +220,7 @@ export function PhotoUploadModal({
                 onChange={(e) => setCaption(e.target.value)}
                 disabled={uploading}
                 placeholder="例：海雲台夕陽超美！一定要搶傍晚班次"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 text-xs focus:border-brand-600 focus:outline-none"
               />
             </div>
 
@@ -257,14 +257,14 @@ export function PhotoUploadModal({
                 type="button"
                 disabled={uploading}
                 onClick={onClose}
-                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                className="flex-1 rounded-xl border border-ink-200 py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-50"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={!activeFile || uploading}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-teal-800 disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-800 disabled:opacity-50"
               >
                 {uploading ? (
                   <>

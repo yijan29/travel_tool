@@ -75,7 +75,7 @@ export function PhotoLightboxModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 p-4"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink-950/95 p-4"
     >
       {/* Top counter & actions */}
       <div className="absolute inset-x-4 top-4 flex items-center justify-between">
@@ -162,7 +162,7 @@ export function PhotoLightboxModal({
         className="mt-4 max-w-md space-y-1.5 text-center"
       >
         {linkedTitle && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 px-3 py-0.5 text-xs font-semibold text-teal-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-500/20 px-3 py-0.5 text-xs font-semibold text-brand-200">
             <MapPin className="h-3 w-3" />
             {linkedTitle}
           </span>
@@ -170,7 +170,7 @@ export function PhotoLightboxModal({
         {photo.caption && (
           <p className="text-sm font-semibold text-white">{photo.caption}</p>
         )}
-        <p className="text-[11px] text-slate-400">{photo.name}</p>
+        <p className="text-[11px] text-ink-400">{photo.name}</p>
       </div>
     </div>
   );

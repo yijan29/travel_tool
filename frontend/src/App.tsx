@@ -17,6 +17,7 @@ import {
 import { BottomNav } from './components/BottomNav';
 import { LockScreen } from './components/LockScreen';
 import { PhotoUploadModal } from './components/PhotoUploadModal';
+import { PostcardHero } from './components/PostcardHero';
 import { ShareTripModal } from './components/ShareTripModal';
 import {
   getCountryFlag,
@@ -150,9 +151,9 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
+    <div className="min-h-screen bg-ink-50 pb-24">
       {/* Sticky App Header with Multi-Trip Switcher */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b-2 border-ink-900 bg-brand-700 text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
@@ -160,23 +161,23 @@ export function App() {
               if (!isSharedSession) setTripModalOpen(true);
             }}
             className={`flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 text-left transition ${
-              isSharedSession ? 'cursor-default' : 'hover:bg-slate-100'
+              isSharedSession ? 'cursor-default' : 'hover:bg-white/10'
             }`}
             title={isSharedSession ? '朋友分享給你的旅程' : '切換或管理旅程'}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-lg text-white shadow-xs">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-white/80 bg-brand-800 text-lg text-white">
               {getCountryFlag(activeTrip.country_code)}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <h1 className="truncate text-sm font-extrabold leading-tight text-slate-900">
+                <h1 className="truncate text-sm font-extrabold leading-tight text-white">
                   {activeTrip.name}
                 </h1>
                 {!isSharedSession && (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-brand-50" />
                 )}
               </div>
-              <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500">
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-brand-50">
                 {isSharedSession && (
                   <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
                     <Users className="h-2.5 w-2.5" />
@@ -195,7 +196,7 @@ export function App() {
                   ? 'bg-emerald-50 text-emerald-700'
                   : syncMode === 'offline'
                     ? 'bg-amber-50 text-amber-700'
-                    : 'bg-slate-100 text-slate-600'
+                    : 'bg-ink-100 text-ink-600'
               }`}
             >
               {syncMode === 'synced' ? (
@@ -221,7 +222,7 @@ export function App() {
                     type="button"
                     onClick={() => setShareModalOpen(true)}
                     title="分享這個旅程給旅伴"
-                    className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                    className="rounded-xl border border-white/30 p-2 text-white hover:bg-white/10"
                     aria-label="分享旅程"
                   >
                     <Share2 className="h-4 w-4" />
@@ -235,11 +236,11 @@ export function App() {
                   }}
                   disabled={isSyncing}
                   title="重新與 Google Sheets 同步並檢查 PWA 新版本"
-                  className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-xl border border-white/30 p-2 text-white hover:bg-white/10 disabled:opacity-50"
                   aria-label="重新同步並檢查更新"
                 >
                   <RefreshCw
-                    className={`h-4 w-4 ${isSyncing ? 'animate-spin text-teal-700' : ''}`}
+                    className={`h-4 w-4 ${isSyncing ? 'animate-spin text-retro-gold' : ''}`}
                   />
                 </button>
                 <button
@@ -256,7 +257,7 @@ export function App() {
                     }
                   }}
                   title={isSharedSession ? '離開分享的旅程' : '鎖定登出'}
-                  className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-xl border border-white/30 p-2 text-white hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                   aria-label="鎖定登出"
                 >
                   <LogOut className="h-4 w-4" />
@@ -268,7 +269,7 @@ export function App() {
               <button
                 type="button"
                 onClick={openLockScreen}
-                className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-teal-800"
+                className="inline-flex items-center gap-1 rounded-xl bg-retro-red px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-retro-tomato"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 解鎖
@@ -277,6 +278,8 @@ export function App() {
           </div>
         </div>
       </header>
+
+      <PostcardHero trip={activeTrip} />
 
       {/* Main Content */}
       <main className="mx-auto max-w-xl px-4 py-4">
@@ -432,7 +435,7 @@ export function App() {
       {/* Toast Notification */}
       {toast && (
         <div className="pointer-events-none fixed bottom-20 inset-x-0 z-40 mx-auto flex max-w-md justify-center px-4">
-          <div className="rounded-full bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          <div className="rounded-full bg-ink-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg">
             {toast}
           </div>
         </div>

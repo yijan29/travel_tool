@@ -34,7 +34,7 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
       role="dialog"
       aria-modal="true"
       aria-label="給司機看大字地址卡"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950 p-6 text-white"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-ink-950 p-6 text-white"
     >
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold tracking-wide text-amber-300">
@@ -52,19 +52,19 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
       </div>
 
       <div className="my-auto py-8 text-center">
-        <p className="mb-3 text-base font-medium text-teal-300">
+        <p className="mb-3 text-base font-medium text-brand-300">
           ここへお願いします · Please take me here
         </p>
-        <h2 className="mb-6 text-2xl font-bold text-slate-200 sm:text-3xl">
+        <h2 className="mb-6 text-2xl font-bold text-ink-200 sm:text-3xl">
           {accommodation.hotel_name}
         </h2>
-        <div className="rounded-3xl border-2 border-amber-400/70 bg-white px-5 py-8 text-slate-950 shadow-2xl">
+        <div className="rounded-3xl border-2 border-amber-400/70 bg-white px-5 py-8 text-ink-950 shadow-2xl">
           <p className="break-words text-3xl font-black leading-snug tracking-wide sm:text-5xl">
             {accommodation.local_address}
           </p>
         </div>
         {accommodation.notes && (
-          <p className="mt-5 text-sm text-slate-300">{accommodation.notes}</p>
+          <p className="mt-5 text-sm text-ink-300">{accommodation.notes}</p>
         )}
       </div>
 
@@ -81,7 +81,7 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
           href={navUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-3.5 text-sm font-semibold text-white hover:bg-teal-500"
+          className="flex items-center justify-center gap-2 rounded-2xl bg-brand-600 py-3.5 text-sm font-semibold text-white hover:bg-brand-500"
         >
           <Navigation className="h-4 w-4" />
           開啟車用導航

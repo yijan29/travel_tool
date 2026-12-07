@@ -61,14 +61,15 @@ interface ItineraryPageProps {
   onDelete: (id: string) => Promise<void>;
 }
 
+// 郵戳標籤的墨水色（復古配色，只用文字色，框線跟著文字色）
 const CATEGORY_COLORS: Record<string, string> = {
-  景點: 'bg-teal-50 text-teal-700 border-teal-200',
-  餐廳: 'bg-orange-50 text-orange-700 border-orange-200',
-  飲料: 'bg-pink-50 text-pink-700 border-pink-200',
-  購物: 'bg-violet-50 text-violet-700 border-violet-200',
-  交通: 'bg-sky-50 text-sky-700 border-sky-200',
-  飯店: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  其他: 'bg-slate-100 text-slate-700 border-slate-200',
+  景點: 'text-brand-700',
+  餐廳: 'text-retro-red',
+  飲料: 'text-retro-tomato',
+  購物: 'text-amber-700',
+  交通: 'text-brand-500',
+  飯店: 'text-ink-700',
+  其他: 'text-ink-500',
 };
 
 const NEXT_STATUS: Record<ItineraryStatus, ItineraryStatus> = {
@@ -196,14 +197,14 @@ export function ItineraryPage({
     <div className="space-y-4">
       {/* Top mode switcher & Add button */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+        <div className="inline-flex rounded-xl bg-ink-200/70 p-1 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setViewMode('day')}
             className={`rounded-lg px-3 py-1.5 transition ${
               viewMode === 'day'
-                ? 'bg-white text-teal-800 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-brand-800 shadow-xs'
+                : 'text-ink-600 hover:text-ink-900'
             }`}
           >
             單日時間軸
@@ -213,8 +214,8 @@ export function ItineraryPage({
             onClick={() => setViewMode('week')}
             className={`rounded-lg px-3 py-1.5 transition ${
               viewMode === 'week'
-                ? 'bg-white text-teal-800 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-brand-800 shadow-xs'
+                : 'text-ink-600 hover:text-ink-900'
             }`}
           >
             每週總覽
@@ -227,7 +228,7 @@ export function ItineraryPage({
             setEditingItem(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-teal-800"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-800"
         >
           <Plus className="h-4 w-4" />
           新增行程
@@ -235,14 +236,14 @@ export function ItineraryPage({
       </div>
 
       {/* Dual Timezone Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-white px-3.5 py-2.5 text-xs shadow-xs">
         <div className="flex items-center gap-1.5">
-          <Globe2 className="h-4 w-4 shrink-0 text-teal-700" />
+          <Globe2 className="h-4 w-4 shrink-0 text-brand-700" />
           <select
             aria-label="選擇目的地時區"
             value={destTimeZone}
             onChange={(e) => handleTimeZoneChange(e.target.value)}
-            className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none"
+            className="rounded-lg bg-ink-100 px-2 py-1 text-xs font-bold text-ink-800 focus:outline-none"
           >
             {DESTINATION_TIMEZONES.map((tz) => (
               <option key={tz.id} value={tz.id}>
@@ -250,13 +251,13 @@ export function ItineraryPage({
               </option>
             ))}
           </select>
-          <span className="hidden text-[11px] text-slate-500 sm:inline">
+          <span className="hidden text-[11px] text-ink-500 sm:inline">
             （{offsetSummary}）
           </span>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[11px]">
-          <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-800">
+          <span className="rounded-md bg-brand-50 px-2 py-0.5 font-bold text-brand-800">
             {destTzOption.shortName} {liveClock.localNow}
           </span>
           <span className="rounded-md bg-sky-50 px-2 py-0.5 font-bold text-sky-800">
@@ -281,25 +282,25 @@ export function ItineraryPage({
                   onSelectDay(day);
                   setViewMode('day');
                 }}
-                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-teal-300"
+                className="cursor-pointer rounded-2xl border border-ink-200 bg-white p-4 shadow-xs transition hover:border-brand-300"
               >
                 <div className="mb-2 flex items-center justify-between">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-ink-900">
                       Day {day}
                       {dateStr && (
-                        <span className="ml-2 text-xs font-medium text-slate-500">
+                        <span className="ml-2 text-xs font-medium text-ink-500">
                           {dateStr}
                         </span>
                       )}
                     </h3>
                   </div>
-                  <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700">
+                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
                     {done}/{list.length} 完成
                   </span>
                 </div>
                 {list.length === 0 ? (
-                  <p className="text-xs text-slate-400">尚未安排行程，點擊進入規劃</p>
+                  <p className="text-xs text-ink-400">尚未安排行程，點擊進入規劃</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {list.map((it) => {
@@ -311,9 +312,9 @@ export function ItineraryPage({
                       return (
                         <li
                           key={it.id}
-                          className="flex items-center gap-2 text-xs text-slate-700"
+                          className="flex items-center gap-2 text-xs text-ink-700"
                         >
-                          <span className="shrink-0 font-mono font-bold text-teal-700">
+                          <span className="shrink-0 font-mono font-bold text-brand-700">
                             {it.time_slot}
                           </span>
                           {dual && (
@@ -324,9 +325,9 @@ export function ItineraryPage({
                           <span
                             className={`truncate ${
                               it.status === 'done'
-                                ? 'text-slate-400 line-through'
+                                ? 'text-ink-400 line-through'
                                 : it.status === 'skipped'
-                                  ? 'text-slate-400 italic'
+                                  ? 'text-ink-400 italic'
                                   : 'font-medium'
                             }`}
                           >
@@ -353,16 +354,19 @@ export function ItineraryPage({
                   key={day}
                   type="button"
                   onClick={() => onSelectDay(day)}
-                  className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition ${
+                  className={`shrink-0 rounded-md border-2 border-ink-900 px-3 py-1.5 text-center transition ${
                     isSelected
-                      ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300'
+                      ? 'bg-retro-red text-white shadow-sm'
+                      : 'bg-white text-ink-800 hover:bg-ink-100'
                   }`}
                 >
-                  <div className="text-xs font-bold">Day {day}</div>
+                  <div className="text-[10px] font-semibold tracking-[0.2em]">DAY</div>
+                  <div className="text-lg font-black leading-none">
+                    {String(day).padStart(2, '0')}
+                  </div>
                   <div
-                    className={`text-[10px] ${
-                      isSelected ? 'text-teal-100' : 'text-slate-400'
+                    className={`mt-1 border-t-2 border-dashed pt-0.5 text-[10px] ${
+                      isSelected ? 'border-white/80 text-white' : 'border-ink-300 text-ink-500'
                     }`}
                   >
                     {dateLabel || '未定日期'}
@@ -373,50 +377,50 @@ export function ItineraryPage({
             <button
               type="button"
               onClick={() => onSelectDay(dayList.length + 1)}
-              className="shrink-0 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 hover:border-teal-400 hover:text-teal-700"
+              className="shrink-0 self-stretch rounded-md border-2 border-dashed border-ink-400 px-3 text-xs font-semibold text-ink-600 hover:border-brand-600 hover:text-brand-700"
             >
-              + Day {dayList.length + 1}
+              ＋ Day {dayList.length + 1}
             </button>
           </div>
 
           {/* Day summary bar */}
-          <div className="flex items-center justify-between rounded-2xl bg-teal-900 px-4 py-3 text-white shadow-sm">
+          <div className="flex items-center justify-between rounded-2xl border border-ink-900 bg-brand-900 px-4 py-3 text-white shadow-sm">
             <div>
-              <p className="text-xs text-teal-200">
+              <p className="text-xs text-brand-200">
                 Day {selectedDay} · {dateByDay.get(selectedDay) || '待排定日期'}
               </p>
               <p className="text-sm font-bold">
                 共 {dayItems.length} 個行程，已完成 {completedCount} 個
               </p>
             </div>
-            <div className="text-right text-xs text-teal-100">
+            <div className="text-right text-xs text-brand-100">
               點擊圓圈切換狀態
             </div>
           </div>
 
           {/* Embedded Day Photos Strip (collapsible, max 6 mini thumbs by default, zero skeleton flash) */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <section className="rounded-2xl border border-ink-200 bg-white p-3.5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setStripCollapsed((prev) => !prev)}
-                className="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-teal-700"
+                className="flex items-center gap-1.5 text-xs font-bold text-ink-800 hover:text-brand-700"
               >
-                <ImageIcon className="h-4 w-4 text-teal-700" />
+                <ImageIcon className="h-4 w-4 text-brand-700" />
                 <span>Day {selectedDay} 精選照片（{dayPhotos.length}）</span>
                 {loadingPhotos && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-600" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" />
                 )}
                 {stripCollapsed ? (
-                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                  <ChevronDown className="h-3.5 w-3.5 text-ink-400" />
                 ) : (
-                  <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+                  <ChevronUp className="h-3.5 w-3.5 text-ink-400" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => onOpenPhotoUpload()}
-                className="inline-flex items-center gap-1 rounded-xl bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-100"
+                className="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800 hover:bg-brand-100"
               >
                 <Camera className="h-3.5 w-3.5" />
                 上傳照片
@@ -429,7 +433,7 @@ export function ItineraryPage({
                   <button
                     type="button"
                     onClick={() => onOpenPhotoUpload()}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-3 text-xs font-medium text-slate-500 hover:border-teal-400 hover:text-teal-700"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 bg-ink-50 py-3 text-xs font-medium text-ink-500 hover:border-brand-400 hover:text-brand-700"
                   >
                     <Camera className="h-4 w-4" />
                     {loadingPhotos
@@ -448,7 +452,7 @@ export function ItineraryPage({
                         onClick={() =>
                           setLightboxState({ photos: dayPhotos, index: photoIdx })
                         }
-                        className="group relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                        className="group relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
                       >
                         <img
                           src={getPhotoDisplayUrl(photo, 'mini')}
@@ -473,7 +477,7 @@ export function ItineraryPage({
                       <button
                         type="button"
                         onClick={() => setStripExpandedAll(true)}
-                        className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-teal-300 bg-teal-50/70 text-teal-800 hover:bg-teal-100"
+                        className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-brand-300 bg-brand-50/70 text-brand-800 hover:bg-brand-100"
                       >
                         <span className="text-sm font-black">
                           +{dayPhotos.length - MAX_STRIP_PHOTOS}
@@ -489,11 +493,11 @@ export function ItineraryPage({
 
           {/* Timeline list */}
           {dayItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <p className="mb-1 text-sm font-semibold text-slate-700">
+            <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-8 text-center">
+              <p className="mb-1 text-sm font-semibold text-ink-700">
                 Day {selectedDay} 還沒有排定行程
               </p>
-              <p className="mb-4 text-xs text-slate-500">
+              <p className="mb-4 text-xs text-ink-500">
                 點擊右上角「新增行程」，或到「地圖」分頁從推薦景點池一鍵加入。
               </p>
               <button
@@ -502,7 +506,7 @@ export function ItineraryPage({
                   setEditingItem(null);
                   setModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 排入第一個行程
@@ -575,8 +579,8 @@ export function ItineraryPage({
                 return (
                   <div key={item.id} className="space-y-2">
                     {legKm !== null && (
-                      <div className="flex items-center gap-2 pl-5 text-[11px] font-medium text-slate-400">
-                        <span className="h-4 w-0.5 bg-slate-200" />
+                      <div className="flex items-center gap-2 pl-5 text-[11px] font-medium text-ink-400">
+                        <span className="h-4 w-0.5 bg-ink-200" />
                         <span>
                           距上一站直線 {formatDistance(legKm)}（{formatTravelEstimate(legKm)}）
                         </span>
@@ -584,12 +588,12 @@ export function ItineraryPage({
                     )}
 
                     <article
-                      className={`rounded-2xl border bg-white p-4 shadow-xs transition ${
+                      className={`rounded-2xl border p-4 shadow-xs transition ${
                         item.status === 'done'
-                          ? 'border-emerald-200 bg-emerald-50/20'
+                          ? 'bg-ink-100'
                           : item.status === 'skipped'
-                            ? 'border-slate-200 opacity-65'
-                            : 'border-slate-200'
+                            ? 'bg-white opacity-65'
+                            : 'bg-white'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -597,20 +601,20 @@ export function ItineraryPage({
                           type="button"
                           onClick={() => handleCycleStatus(item)}
                           title="切換狀態（待前往 → 已完成 → 已略過）"
-                          className="mt-0.5 shrink-0 text-slate-400 hover:text-teal-700"
+                          className="mt-0.5 shrink-0 text-ink-400 hover:text-brand-700"
                         >
                           {item.status === 'done' ? (
                             <CheckCircle2 className="h-6 w-6 text-emerald-600" />
                           ) : item.status === 'skipped' ? (
-                            <SkipForward className="h-6 w-6 text-slate-400" />
+                            <SkipForward className="h-6 w-6 text-ink-400" />
                           ) : (
-                            <Circle className="h-6 w-6 text-teal-600" />
+                            <Circle className="h-6 w-6 text-brand-600" />
                           )}
                         </button>
 
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                            <span className="inline-flex items-center gap-1 rounded bg-brand-700 px-2 py-0.5 font-mono text-xs font-black tracking-wider text-white">
                               <Clock className="h-3 w-3" />
                               {destTzOption.shortName} {item.time_slot}
                             </span>
@@ -620,11 +624,11 @@ export function ItineraryPage({
                               </span>
                             )}
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${catClass}`}
+                              className={`retro-stamp text-[11px] ${catClass}`}
                             >
                               {item.category}
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-ink-500">
                               停留 {item.duration_min} 分
                             </span>
                           </div>
@@ -632,8 +636,8 @@ export function ItineraryPage({
                           <h3
                             className={`text-base font-bold leading-snug ${
                               item.status === 'done'
-                                ? 'text-slate-500 line-through'
-                                : 'text-slate-900'
+                                ? 'text-ink-500 line-through decoration-retro-red decoration-2'
+                                : 'text-ink-900'
                             }`}
                           >
                             {item.title}
@@ -650,7 +654,7 @@ export function ItineraryPage({
                           )}
 
                           {item.note && (
-                            <p className="text-xs leading-relaxed text-slate-600">
+                            <p className="text-xs leading-relaxed text-ink-600">
                               📝 {item.note}
                             </p>
                           )}
@@ -669,7 +673,7 @@ export function ItineraryPage({
                                         index: pIdx,
                                       })
                                     }
-                                    className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                                    className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
                                   >
                                     <img
                                       src={getPhotoDisplayUrl(photo, 'mini')}
@@ -689,7 +693,7 @@ export function ItineraryPage({
                                       index: MAX_CARD_PHOTOS,
                                     })
                                   }
-                                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-xs font-black text-teal-800 hover:bg-teal-100"
+                                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-xs font-black text-brand-800 hover:bg-brand-100"
                                 >
                                   +{linkedPhotos.length - MAX_CARD_PHOTOS}
                                 </button>
@@ -703,7 +707,7 @@ export function ItineraryPage({
                                 href={routeFromPrevUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                                className="inline-flex items-center gap-1 rounded-xl bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
                               >
                                 <Route className="h-3.5 w-3.5" />
                                 {autoOriginLabel}
@@ -714,7 +718,7 @@ export function ItineraryPage({
                               target="_blank"
                               rel="noopener noreferrer"
                               title="使用手機目前 GPS 位置直接開始導航"
-                              className="inline-flex items-center gap-1 rounded-xl bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                              className="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100"
                             >
                               <Navigation className="h-3.5 w-3.5" />
                               目前位置導航
@@ -723,18 +727,18 @@ export function ItineraryPage({
                               href={placeInfoUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                              className="inline-flex items-center gap-1 rounded-xl border border-ink-200 px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50"
                             >
-                              <Compass className="h-3.5 w-3.5 text-slate-400" />
+                              <Compass className="h-3.5 w-3.5 text-ink-400" />
                               地標資訊
-                              <ExternalLink className="h-3 w-3 text-slate-400" />
+                              <ExternalLink className="h-3 w-3 text-ink-400" />
                             </a>
                             <div className="ml-auto flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => onOpenPhotoUpload(item.id)}
                                 title="為這個行程上傳照片"
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-teal-50 hover:text-teal-700"
+                                className="rounded-lg p-1.5 text-ink-400 hover:bg-brand-50 hover:text-brand-700"
                                 aria-label="為此行程上傳照片"
                               >
                                 <Camera className="h-4 w-4" />
@@ -745,7 +749,7 @@ export function ItineraryPage({
                                   setEditingItem(item);
                                   setModalOpen(true);
                                 }}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
                                 aria-label="編輯行程"
                               >
                                 <Edit3 className="h-4 w-4" />
@@ -757,7 +761,7 @@ export function ItineraryPage({
                                     void onDelete(item.id);
                                   }
                                 }}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"
                                 aria-label="刪除行程"
                               >
                                 <Trash2 className="h-4 w-4" />

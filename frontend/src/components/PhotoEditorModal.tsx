@@ -677,13 +677,13 @@ export function PhotoEditorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-white">
+    <div className="fixed inset-0 z-[60] flex flex-col bg-ink-950 text-white">
       {/* Top Bar */}
       <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/20"
+          className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-ink-200 hover:bg-white/20"
         >
           <X className="h-4 w-4" />
           取消
@@ -697,7 +697,7 @@ export function PhotoEditorModal({
           type="button"
           disabled={!ready || exporting}
           onClick={handleExport}
-          className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-teal-500 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-500 disabled:opacity-50"
         >
           <Check className="h-4 w-4" />
           {exporting ? '合成中...' : '套用結果'}
@@ -705,9 +705,9 @@ export function PhotoEditorModal({
       </header>
 
       {/* Canvas Stage */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-slate-900 p-3">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-ink-900 p-3">
         {!ready ? (
-          <p className="text-xs text-slate-400">載入照片中...</p>
+          <p className="text-xs text-ink-400">載入照片中...</p>
         ) : (
           <canvas
             ref={displayCanvasRef}
@@ -723,7 +723,7 @@ export function PhotoEditorModal({
           />
         )}
 
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-xs">
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-ink-200 backdrop-blur-xs">
           {activeTool === 'mosaic'
             ? '👆 手指或滑鼠塗抹畫面，為路人或個資打上馬賽克'
             : '✋ 直接拖曳貼圖移動位置，下方滑桿可縮放與旋轉'}
@@ -731,7 +731,7 @@ export function PhotoEditorModal({
       </div>
 
       {/* Bottom Editing Controls */}
-      <div className="border-t border-white/10 bg-slate-950 px-4 py-3 safe-bottom">
+      <div className="border-t border-white/10 bg-ink-950 px-4 py-3 safe-bottom">
         {/* Tool Mode Switcher */}
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-2xl bg-white/10 p-1 text-xs font-bold">
           <button
@@ -739,8 +739,8 @@ export function PhotoEditorModal({
             onClick={() => setActiveTool('mosaic')}
             className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
               activeTool === 'mosaic'
-                ? 'bg-teal-600 text-white'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-brand-600 text-white'
+                : 'text-ink-300 hover:text-white'
             }`}
           >
             <Grid2x2 className="h-4 w-4" />
@@ -751,8 +751,8 @@ export function PhotoEditorModal({
             onClick={() => setActiveTool('sticker')}
             className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
               activeTool === 'sticker'
-                ? 'bg-amber-500 text-slate-950'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-amber-500 text-ink-950'
+                : 'text-ink-300 hover:text-white'
             }`}
           >
             <Sparkles className="h-4 w-4" />
@@ -764,7 +764,7 @@ export function PhotoEditorModal({
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
-                <div className="flex justify-between text-slate-300">
+                <div className="flex justify-between text-ink-300">
                   <span>筆刷大小</span>
                   <span className="font-mono">{brushRadius}</span>
                 </div>
@@ -774,12 +774,12 @@ export function PhotoEditorModal({
                   max={60}
                   value={brushRadius}
                   onChange={(e) => setBrushRadius(Number(e.target.value))}
-                  className="w-full accent-teal-500"
+                  className="w-full accent-brand-500"
                 />
               </label>
 
               <label className="space-y-1">
-                <div className="flex justify-between text-slate-300">
+                <div className="flex justify-between text-ink-300">
                   <span>馬賽克格粗細</span>
                   <span className="font-mono">{mosaicBlockSize}</span>
                 </div>
@@ -789,7 +789,7 @@ export function PhotoEditorModal({
                   max={36}
                   value={mosaicBlockSize}
                   onChange={(e) => setMosaicBlockSize(Number(e.target.value))}
-                  className="w-full accent-teal-500"
+                  className="w-full accent-brand-500"
                 />
               </label>
             </div>
@@ -799,7 +799,7 @@ export function PhotoEditorModal({
                 type="button"
                 disabled={undoCount === 0}
                 onClick={handleUndoMosaic}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 font-semibold text-slate-200 hover:bg-white/20 disabled:opacity-40"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 font-semibold text-ink-200 hover:bg-white/20 disabled:opacity-40"
               >
                 <Undo2 className="h-4 w-4" />
                 復原上一步（{undoCount}）
@@ -843,7 +843,7 @@ export function PhotoEditorModal({
                       updateSelectedSticker({ text: e.target.value })
                     }
                     placeholder="輸入自訂貼圖文字..."
-                    className="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-white/15 bg-ink-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -858,7 +858,7 @@ export function PhotoEditorModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-slate-300">
+                    <div className="flex justify-between text-[11px] text-ink-300">
                       <span>縮放大小</span>
                       <span className="font-mono">
                         {Math.round(selectedSticker.scale * 100)}%
@@ -878,7 +878,7 @@ export function PhotoEditorModal({
                   </label>
 
                   <label className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <div className="flex items-center justify-between text-[11px] text-ink-300">
                       <span>旋轉角度</span>
                       <button
                         type="button"
@@ -906,7 +906,7 @@ export function PhotoEditorModal({
                 </div>
               </div>
             ) : (
-              <p className="flex items-center justify-center gap-1.5 py-2 text-[11px] text-slate-400">
+              <p className="flex items-center justify-center gap-1.5 py-2 text-[11px] text-ink-400">
                 <Move className="h-3.5 w-3.5" />
                 點上方按鈕新增貼圖，或點擊畫布上的貼圖調整文字、大小與角度
               </p>

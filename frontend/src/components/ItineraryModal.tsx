@@ -92,16 +92,16 @@ export function ItineraryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/50 p-0 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-ink-900">
             {initialItem ? '編輯行程項目' : '新增行程項目'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-600"
             aria-label="關閉"
           >
             <X className="h-5 w-5" />
@@ -110,7 +110,7 @@ export function ItineraryModal({
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block font-medium text-slate-700">
+            <label className="mb-1 block font-medium text-ink-700">
               行程 / 地點名稱 *
             </label>
             <input
@@ -119,39 +119,39 @@ export function ItineraryModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例：清水寺、藍瓶咖啡 京都六角店"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="mb-1 block font-medium text-slate-700">第幾天</label>
+              <label className="mb-1 block font-medium text-ink-700">第幾天</label>
               <input
                 type="number"
                 min={1}
                 value={dayNum}
                 onChange={(e) => setDayNum(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">日期</label>
+              <label className="mb-1 block font-medium text-ink-700">日期</label>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-2.5 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">
+              <label className="mb-1 block font-medium text-ink-700">
                 當地時間（{getTimeZoneOption(destTimeZone).shortName}）
               </label>
               <input
                 type="time"
                 value={timeSlot}
                 onChange={(e) => setTimeSlot(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-2.5 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               />
               {(() => {
                 const preview = convertLocalSlotToTaiwan(date, timeSlot, destTimeZone);
@@ -166,11 +166,11 @@ export function ItineraryModal({
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="mb-1 block font-medium text-slate-700">分類</label>
+              <label className="mb-1 block font-medium text-ink-700">分類</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -180,22 +180,22 @@ export function ItineraryModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">停留(分)</label>
+              <label className="mb-1 block font-medium text-ink-700">停留(分)</label>
               <input
                 type="number"
                 min={10}
                 step={10}
                 value={durationMin}
                 onChange={(e) => setDurationMin(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">狀態</label>
+              <label className="mb-1 block font-medium text-ink-700">狀態</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ItineraryStatus)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               >
                 <option value="planned">待前往</option>
                 <option value="done">已完成</option>
@@ -205,7 +205,7 @@ export function ItineraryModal({
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-slate-700">
+            <label className="mb-1 block font-medium text-ink-700">
               交通接駁提醒（車次 / 路線 / 出口）
             </label>
             <input
@@ -213,12 +213,12 @@ export function ItineraryModal({
               value={transitNote}
               onChange={(e) => setTransitNote(e.target.value)}
               placeholder="例：京阪本線至祇園四條站，步行 8 分鐘"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-slate-700">
+            <label className="mb-1 block font-medium text-ink-700">
               備註 / 必點項目 / 預約代號
             </label>
             <textarea
@@ -226,13 +226,13 @@ export function ItineraryModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="例：11:30 先抽整理券、預約代號 #8821"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-ink-200 px-3.5 py-2 focus:border-brand-600 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block font-medium text-slate-700">
+              <label className="mb-1 block font-medium text-ink-700">
                 緯度 lat（選填）
               </label>
               <input
@@ -241,11 +241,11 @@ export function ItineraryModal({
                 value={latStr}
                 onChange={(e) => setLatStr(e.target.value)}
                 placeholder="34.994856"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-700">
+              <label className="mb-1 block font-medium text-ink-700">
                 經度 lng（選填）
               </label>
               <input
@@ -254,7 +254,7 @@ export function ItineraryModal({
                 value={lngStr}
                 onChange={(e) => setLngStr(e.target.value)}
                 placeholder="135.785046"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
           </div>
@@ -263,14 +263,14 @@ export function ItineraryModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-xl border border-slate-200 py-2.5 font-semibold text-slate-600 hover:bg-slate-50"
+              className="flex-1 rounded-xl border border-ink-200 py-2.5 font-semibold text-ink-600 hover:bg-ink-50"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 rounded-xl bg-teal-700 py-2.5 font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60"
+              className="flex-1 rounded-xl bg-brand-700 py-2.5 font-semibold text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
             >
               {submitting ? '儲存中...' : '儲存行程'}
             </button>

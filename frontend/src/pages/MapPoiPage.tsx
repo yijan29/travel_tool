@@ -175,15 +175,15 @@ export function MapPoiPage({
               }}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 day === selectedDay
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200'
+                  ? 'bg-brand-700 text-white'
+                  : 'bg-white text-ink-600 border border-ink-200'
               }`}
             >
               Day {day}
             </button>
           ))}
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-500">
+        <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-500">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
             已排
@@ -196,7 +196,7 @@ export function MapPoiPage({
       </div>
 
       {/* Google Maps Container */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs">
         {HAS_MAPS_KEY ? (
           <div className="h-72 w-full sm:h-80">
             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
@@ -255,14 +255,14 @@ export function MapPoiPage({
                       }}
                       onCloseClick={() => setSelectedPin(null)}
                     >
-                      <div className="max-w-[210px] space-y-1.5 p-0.5 text-xs text-slate-800">
+                      <div className="max-w-[210px] space-y-1.5 p-0.5 text-xs text-ink-800">
                         {selectedPin.type === 'itinerary' ? (
                           <>
                             <p className="font-bold text-blue-700">
                               {selectedPin.item.time_slot} · {selectedPin.item.title}
                             </p>
                             {selectedPin.item.transit_note && (
-                              <p className="text-[11px] text-slate-600">
+                              <p className="text-[11px] text-ink-600">
                                 🚃 {selectedPin.item.transit_note}
                               </p>
                             )}
@@ -272,13 +272,13 @@ export function MapPoiPage({
                             <p className="font-bold text-orange-700">
                               {selectedPin.item.name}
                             </p>
-                            <p className="text-[11px] text-slate-600">
+                            <p className="text-[11px] text-ink-600">
                               {selectedPin.item.summary}
                             </p>
                             <button
                               type="button"
                               onClick={() => void handleQuickAdd(selectedPin.item)}
-                              className="mt-1 inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              className="mt-1 inline-flex items-center gap-1 rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white"
                             >
                               <PlusCircle className="h-3.5 w-3.5" />
                               加入 Day {selectedDay}
@@ -292,12 +292,12 @@ export function MapPoiPage({
             </APIProvider>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-100 to-teal-50/70 px-5 py-7 text-center">
-            <Compass className="h-9 w-9 text-teal-700" />
-            <h3 className="text-sm font-bold text-slate-800">
+          <div className="flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-ink-100 to-brand-50/70 px-5 py-7 text-center">
+            <Compass className="h-9 w-9 text-brand-700" />
+            <h3 className="text-sm font-bold text-ink-800">
               Google Maps 互動地圖待啟用
             </h3>
-            <p className="max-w-sm text-xs leading-relaxed text-slate-600">
+            <p className="max-w-sm text-xs leading-relaxed text-ink-600">
               請在 <code className="rounded bg-white px-1.5 py-0.5">frontend/.env.local</code> 填入{' '}
               <code className="rounded bg-white px-1.5 py-0.5">VITE_GOOGLE_MAPS_API_KEY</code>{' '}
               即可顯示藍／橘雙色圖釘地圖。目前仍可透過下方清單計算距離並一鍵開啟手機原生導航！
@@ -309,11 +309,11 @@ export function MapPoiPage({
       {/* POI Explorer List */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink-900">
             <Sparkles className="h-4 w-4 text-amber-500" />
             {activeTrip.destination || activeTrip.name} 推薦景點池（{filteredPois.length}）
           </h2>
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-[11px] text-ink-400">
             pois/{activeTrip.id}.json
           </span>
         </div>
@@ -327,7 +327,7 @@ export function MapPoiPage({
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
                 categoryFilter === cat
                   ? 'bg-amber-500 text-white'
-                  : 'border border-slate-200 bg-white text-slate-600'
+                  : 'border border-ink-200 bg-white text-ink-600'
               }`}
             >
               {cat}
@@ -336,11 +336,11 @@ export function MapPoiPage({
         </div>
 
         {filteredPois.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs leading-relaxed text-slate-500">
+          <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-6 text-center text-xs leading-relaxed text-ink-500">
             此旅程尚未建立專屬景點池（或此分類無符合項目）。
             <br />
-            請建立 <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">scraper/trips/{activeTrip.id}.txt</code> 後執行{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+            請建立 <code className="rounded bg-ink-100 px-1 py-0.5 font-mono text-[11px]">scraper/trips/{activeTrip.id}.txt</code> 後執行{' '}
+            <code className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[11px] text-ink-700">
               scraper_pipeline.py --trip {activeTrip.id}
             </code>{' '}
             產生專屬景點資料。
@@ -350,7 +350,7 @@ export function MapPoiPage({
             {filteredPois.map(({ poi, nearestKm }) => (
               <article
                 key={poi.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xs"
               >
                 <div className="mb-1.5 flex items-start justify-between gap-2">
                   <div>
@@ -358,17 +358,17 @@ export function MapPoiPage({
                       <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
                         {poi.category}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] text-ink-500">
                         <MapPin className="h-3 w-3" />
                         {poi.city_or_area}
                       </span>
                       {nearestKm !== null && (
-                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">
+                        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
                           距 Day {selectedDay} 最近 {formatDistance(nearestKm)}
                         </span>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-slate-900">{poi.name}</h3>
+                    <h3 className="text-sm font-bold text-ink-900">{poi.name}</h3>
                   </div>
 
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
@@ -377,7 +377,7 @@ export function MapPoiPage({
                   </span>
                 </div>
 
-                <p className="mb-2 text-xs leading-relaxed text-slate-600">
+                <p className="mb-2 text-xs leading-relaxed text-ink-600">
                   {poi.summary}
                 </p>
 
@@ -386,7 +386,7 @@ export function MapPoiPage({
                     {poi.recommended_items.map((item) => (
                       <span
                         key={item}
-                        className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        className="rounded-lg bg-ink-100 px-2 py-0.5 text-[11px] font-medium text-ink-700"
                       >
                         ★ {item}
                       </span>
@@ -398,7 +398,7 @@ export function MapPoiPage({
                   <button
                     type="button"
                     onClick={() => void handleQuickAdd(poi)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-2 text-xs font-semibold text-white hover:bg-brand-800"
                   >
                     <PlusCircle className="h-4 w-4" />
                     一鍵加入 Day {selectedDay}
@@ -415,9 +415,9 @@ export function MapPoiPage({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded-xl border border-ink-200 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
                   >
-                    <Navigation className="h-3.5 w-3.5 text-teal-700" />
+                    <Navigation className="h-3.5 w-3.5 text-brand-700" />
                     導航
                   </a>
                   <a
@@ -430,7 +430,7 @@ export function MapPoiPage({
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+                    className="rounded-xl border border-ink-200 p-2 text-ink-500 hover:bg-ink-50"
                     aria-label="在 Google Maps 查看"
                   >
                     <ExternalLink className="h-4 w-4" />

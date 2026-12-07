@@ -174,14 +174,14 @@ export function PackingAndPhotosPage({
   return (
     <div className="space-y-4">
       {/* Sub-tab switcher */}
-      <div className="grid grid-cols-2 rounded-2xl bg-slate-200/75 p-1 text-xs font-bold">
+      <div className="grid grid-cols-2 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold">
         <button
           type="button"
           onClick={() => setSubTab('packing')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
             subTab === 'packing'
-              ? 'bg-white text-teal-800 shadow-xs'
-              : 'text-slate-600'
+              ? 'bg-white text-brand-800 shadow-xs'
+              : 'text-ink-600'
           }`}
         >
           <CheckSquare className="h-4 w-4" />
@@ -192,8 +192,8 @@ export function PackingAndPhotosPage({
           onClick={() => setSubTab('photos')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
             subTab === 'photos'
-              ? 'bg-white text-teal-800 shadow-xs'
-              : 'text-slate-600'
+              ? 'bg-white text-brand-800 shadow-xs'
+              : 'text-ink-600'
           }`}
         >
           <Camera className="h-4 w-4" />
@@ -204,16 +204,16 @@ export function PackingAndPhotosPage({
       {subTab === 'packing' ? (
         <div className="space-y-4">
           {/* Progress Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900">打包完成度</span>
-              <span className="font-mono text-xs font-bold text-teal-700">
+              <span className="text-sm font-bold text-ink-900">打包完成度</span>
+              <span className="font-mono text-xs font-bold text-brand-700">
                 {packedCount} / {checklist.length} ({progressPct}%)
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-ink-100">
               <div
-                className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                className="h-full rounded-full bg-brand-600 transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -222,7 +222,7 @@ export function PackingAndPhotosPage({
           {/* Quick Add Bar */}
           <form
             onSubmit={handleAddChecklist}
-            className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
+            className="space-y-2 rounded-2xl border border-ink-200 bg-white p-3.5 shadow-xs"
           >
             <div className="flex gap-2">
               <select
@@ -230,7 +230,7 @@ export function PackingAndPhotosPage({
                 onChange={(e) =>
                   setNewCategory(e.target.value as ChecklistCategory)
                 }
-                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700"
+                className="rounded-xl border border-ink-200 bg-ink-50 px-2.5 py-2 text-xs font-semibold text-ink-700"
               >
                 {CHECKLIST_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -243,11 +243,11 @@ export function PackingAndPhotosPage({
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
                 placeholder="新增物品或待辦（例：轉接頭）"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-teal-600 focus:outline-none"
+                className="min-w-0 flex-1 rounded-xl border border-ink-200 px-3 py-2 text-xs focus:border-brand-600 focus:outline-none"
               />
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-700 px-3 py-2 text-white hover:bg-teal-800"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand-700 px-3 py-2 text-white hover:bg-brand-800"
                 aria-label="新增清單項目"
               >
                 <Plus className="h-4 w-4" />
@@ -258,7 +258,7 @@ export function PackingAndPhotosPage({
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="備註（選填，例：放隨身防盜包）"
-              className="w-full rounded-xl border border-slate-100 bg-slate-50 px-3 py-1.5 text-xs focus:border-teal-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-ink-100 bg-ink-50 px-3 py-1.5 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
             />
           </form>
 
@@ -267,12 +267,12 @@ export function PackingAndPhotosPage({
             {groupedChecklist.map(({ category, items }) => (
               <section
                 key={category}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+                className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs"
               >
-                <div className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600">
+                <div className="border-b border-ink-100 bg-ink-50 px-4 py-2 text-xs font-bold text-ink-600">
                   {category}（{items.filter((i) => i.is_packed).length}/{items.length}）
                 </div>
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-ink-100">
                   {items.map((item) => (
                     <li
                       key={item.id}
@@ -281,13 +281,13 @@ export function PackingAndPhotosPage({
                       <button
                         type="button"
                         onClick={() => void onToggleChecklist(item)}
-                        className="mt-0.5 shrink-0 text-teal-700"
+                        className="mt-0.5 shrink-0 text-brand-700"
                         aria-label={`標記 ${item.item_name}`}
                       >
                         {item.is_packed ? (
                           <CheckSquare className="h-5 w-5 text-emerald-600" />
                         ) : (
-                          <Square className="h-5 w-5 text-slate-400" />
+                          <Square className="h-5 w-5 text-ink-400" />
                         )}
                       </button>
                       <div
@@ -297,14 +297,14 @@ export function PackingAndPhotosPage({
                         <p
                           className={`text-sm font-medium ${
                             item.is_packed
-                              ? 'text-slate-400 line-through'
-                              : 'text-slate-800'
+                              ? 'text-ink-400 line-through'
+                              : 'text-ink-800'
                           }`}
                         >
                           {item.item_name}
                         </p>
                         {item.note && (
-                          <p className="mt-0.5 text-xs text-slate-500">
+                          <p className="mt-0.5 text-xs text-ink-500">
                             {item.note}
                           </p>
                         )}
@@ -312,7 +312,7 @@ export function PackingAndPhotosPage({
                       <button
                         type="button"
                         onClick={() => void onDeleteChecklist(item.id)}
-                        className="rounded-lg p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded-lg p-1 text-ink-300 hover:bg-rose-50 hover:text-rose-600"
                         aria-label="刪除項目"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -336,8 +336,8 @@ export function PackingAndPhotosPage({
                   onClick={() => onSelectDay(day)}
                   className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
                     day === selectedDay
-                      ? 'bg-teal-700 text-white'
-                      : 'border border-slate-200 bg-white text-slate-600'
+                      ? 'bg-brand-700 text-white'
+                      : 'border border-ink-200 bg-white text-ink-600'
                   }`}
                 >
                   Day {day}
@@ -348,7 +348,7 @@ export function PackingAndPhotosPage({
               <button
                 type="button"
                 onClick={() => onOpenPhotoUpload()}
-                className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-teal-800"
+                className="inline-flex items-center gap-1 rounded-xl bg-brand-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-800"
               >
                 <Upload className="h-3.5 w-3.5" />
                 上傳
@@ -357,7 +357,7 @@ export function PackingAndPhotosPage({
                 type="button"
                 onClick={() => void onRefreshPhotos()}
                 disabled={loadingPhotos}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-50"
                 aria-label="重載相簿"
               >
                 <RefreshCw
@@ -368,18 +368,18 @@ export function PackingAndPhotosPage({
           </div>
 
           {/* One-click Markdown Journal Export */}
-          <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4">
-            <h3 className="mb-1 text-sm font-bold text-teal-950">
+          <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4">
+            <h3 className="mb-1 text-sm font-bold text-brand-950">
               📝 一鍵匯出 {dayFolder} 遊記 Markdown
             </h3>
-            <p className="mb-3 text-xs text-teal-800/80">
+            <p className="mb-3 text-xs text-brand-800/80">
               自動彙整當日行程、交通備註、今晚住宿、花費明細與精選照片連結，方便貼到 Notion / HackMD / Blog。
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleCopyJournal}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-bold text-teal-800 shadow-xs hover:bg-teal-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-bold text-brand-800 shadow-xs hover:bg-brand-100"
               >
                 {copiedMd ? (
                   <Check className="h-4 w-4 text-emerald-600" />
@@ -391,7 +391,7 @@ export function PackingAndPhotosPage({
               <button
                 type="button"
                 onClick={handleDownloadJournal}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-2 text-xs font-bold text-white shadow-xs hover:bg-teal-800"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-800"
               >
                 <Download className="h-4 w-4" />
                 下載 .md 檔案
@@ -401,20 +401,20 @@ export function PackingAndPhotosPage({
 
           {/* Photo Grid (Stale-While-Revalidate + 12-per-page pagination + w480 thumbnails) */}
           {dayPhotos.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <ImageIcon className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-              <p className="text-xs font-semibold text-slate-600">
+            <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-8 text-center">
+              <ImageIcon className="mx-auto mb-2 h-8 w-8 text-ink-300" />
+              <p className="text-xs font-semibold text-ink-600">
                 {loadingPhotos
                   ? `正在載入 ${dayFolder} 相簿...`
                   : `Google Drive 的 ${activeTrip.id}/${dayFolder} 資料夾尚無照片`}
               </p>
-              <p className="mt-1 mb-4 text-[11px] text-slate-400">
+              <p className="mt-1 mb-4 text-[11px] text-ink-400">
                 可直接點下方按鈕從手機拍照或選圖上傳，系統會自動建立資料夾。
               </p>
               <button
                 type="button"
                 onClick={() => onOpenPhotoUpload()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800"
               >
                 <Camera className="h-4 w-4" />
                 上傳第一張 {dayFolder} 照片
@@ -432,7 +432,7 @@ export function PackingAndPhotosPage({
                       key={photo.id}
                       type="button"
                       onClick={() => setLightboxIndex(idx)}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left shadow-xs"
+                      className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-ink-200 bg-ink-100 text-left shadow-xs"
                     >
                       <img
                         src={getPhotoDisplayUrl(photo, 'grid')}
@@ -442,7 +442,7 @@ export function PackingAndPhotosPage({
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                       {linkedTitle && (
-                        <span className="absolute left-2 top-2 inline-flex max-w-[85%] items-center gap-1 truncate rounded-full bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
+                        <span className="absolute left-2 top-2 inline-flex max-w-[85%] items-center gap-1 truncate rounded-full bg-ink-900/75 px-2 py-0.5 text-[10px] font-semibold text-brand-200">
                           <MapPin className="h-2.5 w-2.5 shrink-0" />
                           <span className="truncate">{linkedTitle}</span>
                         </span>
@@ -463,7 +463,7 @@ export function PackingAndPhotosPage({
                   onClick={() =>
                     setVisiblePhotoCount((prev) => prev + PHOTOS_PER_PAGE)
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-teal-800 shadow-xs hover:bg-teal-50"
+                  className="w-full rounded-xl border border-ink-200 bg-white py-2.5 text-xs font-bold text-brand-800 shadow-xs hover:bg-brand-50"
                 >
                   載入更多照片（還有 {dayPhotos.length - visiblePhotoCount} 張）
                 </button>

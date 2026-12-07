@@ -15,7 +15,7 @@ export default defineConfig({
         name: 'My Travel PWA - 自助旅行助手',
         short_name: 'TravelPWA',
         description: '零伺服器成本、離線優先的個人自助旅行 PWA 行程與預算管理工具',
-        theme_color: '#0f766e',
+        theme_color: '#5b86b9',
         background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'portrait',
@@ -41,6 +41,23 @@ export default defineConfig({
         skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
         runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'google-fonts-stylesheets' },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-webfonts',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/drive\.google\.com\/thumbnail.*/i,
             handler: 'CacheFirst',

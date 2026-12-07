@@ -1,13 +1,104 @@
 @import "tailwindcss";
 
+/*
+ * 品牌配色
+ * brand = 復古藍 #5B86B9（brand-700）— 主色：標頭、按鈕、選取、強調
+ * ink   = 鏽棕色 #874927（ink-900）— 文字、粗框、實心陰影；50～300 是奶油紙色背景
+ */
+@theme {
+  /* 全站字型：粉圓體（Huninn），含原本的 sans / serif / mono 用途；粉圓只有一種粗細，粗體由瀏覽器加粗 */
+  --font-sans: "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-serif: "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-mono: "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+
+  --color-brand-50: #f2f6fb;
+  --color-brand-100: #e3ecf6;
+  --color-brand-200: #c9daee;
+  --color-brand-300: #a9c3e2;
+  --color-brand-400: #8aacd5;
+  --color-brand-500: #7399c8;
+  --color-brand-600: #6690c1;
+  --color-brand-700: #5b86b9;
+  --color-brand-800: #4a6f9c;
+  --color-brand-900: #3a587d;
+  --color-brand-950: #263a54;
+
+  /* 美式復古：50～300 偏奶油紙色，當背景與淡邊框 */
+  --color-ink-50: #f3ead7;
+  --color-ink-100: #e9dec8;
+  --color-ink-200: #dccdb4;
+  --color-ink-300: #c4b29a;
+  --color-ink-400: #b09c8c;
+  --color-ink-500: #9a8070;
+  --color-ink-600: #96705b;
+  --color-ink-700: #8f5f45;
+  --color-ink-800: #8a5434;
+  --color-ink-900: #874927;
+  --color-ink-950: #4a2814;
+
+  /* 復古點綴色 */
+  --color-retro-red: #a63a2b;
+  --color-retro-tomato: #e05a3a;
+  --color-retro-gold: #e9c46a;
+
+  /* 卡片用的「白」改成米白紙色 */
+  --color-white: #fbf6ec;
+
+  /* 「Greetings from」手寫英文字 */
+  --font-script: "Pacifico", cursive;
+
+  /* 印刷感：不模糊、往右下偏的實心陰影；圓角收小一點 */
+  --shadow-xs: 3px 3px 0 0 var(--color-ink-900);
+  --shadow-sm: 2px 2px 0 0 var(--color-ink-900);
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+}
+
 @layer base {
   html,
   body {
     overscroll-behavior-y: contain;
-    font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC",
-      "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
+}
+
+/* 有實心陰影的卡片和按鈕：外框一律換成咖啡色粗框，像印刷品 */
+.border.shadow-xs,
+.border.shadow-sm {
+  border-width: 2px;
+  border-color: var(--color-ink-900);
+}
+
+/* 明信片立體字：奶油色字＋磚紅疊影＋咖啡色最底層 */
+.retro-postcard-text {
+  color: var(--color-ink-50);
+  text-shadow:
+    1px 1px 0 var(--color-retro-red),
+    2px 2px 0 var(--color-retro-red),
+    3px 3px 0 var(--color-retro-red),
+    4px 4px 0 var(--color-retro-red),
+    6px 6px 0 var(--color-ink-950);
+}
+
+/* 郵戳標籤：雙框、微微歪斜；顏色跟著 text-* */
+.retro-stamp {
+  display: inline-block;
+  border: 1.5px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: 1.5px;
+  padding: 0 0.4rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transform: rotate(-3deg);
+}
+
+/* 段落間的雙線分隔 */
+.retro-double-rule {
+  border-bottom: 4px double var(--color-ink-50);
+}
+
+/* 原本 font-mono 的地方（時間、金額、數字）保留等寬數字，讓欄位對齊 */
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .safe-bottom {

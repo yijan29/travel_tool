@@ -61,7 +61,7 @@ const CATEGORY_BAR_COLORS: Record<ExpenseCategory, string> = {
   行: 'bg-sky-500',
   門票: 'bg-emerald-500',
   購物: 'bg-pink-500',
-  其他: 'bg-slate-400',
+  其他: 'bg-ink-400',
 };
 
 export function BudgetPage({
@@ -271,16 +271,16 @@ export function BudgetPage({
   return (
     <div className="space-y-4">
       {/* Summary hero card */}
-      <div className="rounded-2xl bg-gradient-to-br from-teal-800 to-slate-900 p-5 text-white shadow-md">
+      <div className="rounded-2xl bg-gradient-to-br from-brand-800 to-ink-900 p-5 text-white shadow-md">
         <div className="mb-1 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-200">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-200">
             <TrendingUp className="h-3.5 w-3.5" />
             {filterDay === 'all' ? '旅程累積總支出' : `Day ${filterDay} 單日支出`}
           </span>
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xs hover:bg-amber-300"
+            className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-ink-950 shadow-xs hover:bg-amber-300"
           >
             <Plus className="h-4 w-4" />
             快速記帳
@@ -290,32 +290,32 @@ export function BudgetPage({
         <p className="text-3xl font-black tracking-tight">
           NT$ {Math.round(totalTwd).toLocaleString()}
         </p>
-        <p className="mt-1 text-xs text-teal-100/80">
+        <p className="mt-1 text-xs text-brand-100/80">
           共 {filteredExpenses.length} 筆消費 · 依每筆匯率即時換算台幣
         </p>
       </div>
 
       {/* Members & settlement (whole trip) */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <section className="space-y-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-500">
             <Users className="h-3.5 w-3.5" />
             旅伴與分帳結算
           </h3>
-          <span className="text-[11px] text-slate-400">全旅程 · 台幣計</span>
+          <span className="text-[11px] text-ink-400">全旅程 · 台幣計</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {members.map((name) => (
             <span
               key={name}
-              className="inline-flex items-center gap-1 rounded-full bg-teal-50 py-1 pl-3 pr-1.5 text-xs font-semibold text-teal-800"
+              className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1.5 text-xs font-semibold text-brand-800"
             >
               {name}
               <button
                 type="button"
                 onClick={() => handleRemoveMember(name)}
-                className="rounded-full p-0.5 text-teal-500 hover:bg-teal-100 hover:text-teal-800"
+                className="rounded-full p-0.5 text-brand-500 hover:bg-brand-100 hover:text-brand-800"
                 aria-label={`移除旅伴 ${name}`}
               >
                 <X className="h-3 w-3" />
@@ -328,11 +328,11 @@ export function BudgetPage({
               value={newMember}
               onChange={(e) => setNewMember(e.target.value)}
               placeholder={members.length === 0 ? '輸入旅伴名字，例：小明,小華' : '新增旅伴'}
-              className="w-40 rounded-full border border-slate-200 px-3 py-1 text-xs focus:border-teal-600 focus:outline-none"
+              className="w-40 rounded-full border border-ink-200 px-3 py-1 text-xs focus:border-brand-600 focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded-full bg-slate-900 p-1.5 text-white hover:bg-slate-700"
+              className="rounded-full bg-ink-900 p-1.5 text-white hover:bg-ink-700"
               aria-label="新增旅伴"
             >
               <UserPlus className="h-3.5 w-3.5" />
@@ -341,14 +341,14 @@ export function BudgetPage({
         </div>
 
         {members.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-500">
             先加入一起出遊的旅伴，記帳時就能選誰付錢、哪些人平分，這裡會自動算出每個人該出多少。
           </p>
         ) : (
           <>
-            <div className="overflow-hidden rounded-xl border border-slate-100">
+            <div className="overflow-hidden rounded-xl border border-ink-100">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 text-slate-500">
+                <thead className="bg-ink-50 text-ink-500">
                   <tr>
                     <th className="px-3 py-2 text-left font-semibold">旅伴</th>
                     <th className="px-2 py-2 text-right font-semibold">已付</th>
@@ -360,17 +360,17 @@ export function BudgetPage({
                   {settlement.balances.map((p) => {
                     const net = Math.round(p.net);
                     return (
-                      <tr key={p.name} className="border-t border-slate-100">
-                        <td className="px-3 py-2 font-semibold text-slate-800">{p.name}</td>
-                        <td className="px-2 py-2 text-right font-mono text-slate-600">
+                      <tr key={p.name} className="border-t border-ink-100">
+                        <td className="px-3 py-2 font-semibold text-ink-800">{p.name}</td>
+                        <td className="px-2 py-2 text-right font-mono text-ink-600">
                           {formatTwd(p.paid)}
                         </td>
-                        <td className="px-2 py-2 text-right font-mono text-slate-900">
+                        <td className="px-2 py-2 text-right font-mono text-ink-900">
                           {formatTwd(p.share)}
                         </td>
                         <td
                           className={`px-3 py-2 text-right font-mono font-bold ${
-                            net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-slate-400'
+                            net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-ink-400'
                           }`}
                         >
                           {net > 0 ? '+' : net < 0 ? '−' : ''}
@@ -382,17 +382,17 @@ export function BudgetPage({
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-ink-400">
               差額 = 已付 − 應分攤；正數代表要收回，負數代表要補給別人。
             </p>
 
             <div className="space-y-1.5">
-              <h4 className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+              <h4 className="inline-flex items-center gap-1 text-xs font-bold text-ink-700">
                 <HandCoins className="h-3.5 w-3.5" />
                 怎麼還錢
               </h4>
               {settlement.transfers.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">
                   {settlement.splitTotal > 0 ? '目前大家都打平了 🎉' : '還沒有可以分帳的紀錄'}
                 </p>
               ) : (
@@ -401,7 +401,7 @@ export function BudgetPage({
                     key={`${t.from}-${t.to}`}
                     className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-xs"
                   >
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink-800">
                       {t.from}
                       <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
                       {t.to}
@@ -430,8 +430,8 @@ export function BudgetPage({
           onClick={() => setFilterDay('all')}
           className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
             filterDay === 'all'
-              ? 'bg-slate-900 text-white'
-              : 'border border-slate-200 bg-white text-slate-600'
+              ? 'bg-ink-900 text-white'
+              : 'border border-ink-200 bg-white text-ink-600'
           }`}
         >
           全部天數
@@ -443,8 +443,8 @@ export function BudgetPage({
             onClick={() => setFilterDay(d)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
               filterDay === d
-                ? 'bg-teal-700 text-white'
-                : 'border border-slate-200 bg-white text-slate-600'
+                ? 'bg-brand-700 text-white'
+                : 'border border-ink-200 bg-white text-ink-600'
             }`}
           >
             Day {d}
@@ -453,20 +453,20 @@ export function BudgetPage({
       </div>
 
       {/* Category breakdown bar chart */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+      <section className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-500">
           各類別支出佔比
         </h3>
         <div className="space-y-2.5">
           {categoryBreakdown.map(({ category: cat, amount, pct }) => (
             <div key={cat} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700">{cat}</span>
-                <span className="font-mono text-slate-600">
+                <span className="font-semibold text-ink-700">{cat}</span>
+                <span className="font-mono text-ink-600">
                   NT$ {Math.round(amount).toLocaleString()} ({pct}%)
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-ink-100">
                 <div
                   className={`h-full rounded-full transition-all ${CATEGORY_BAR_COLORS[cat]}`}
                   style={{ width: `${pct}%` }}
@@ -479,11 +479,11 @@ export function BudgetPage({
 
       {/* Expense items list */}
       <section className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-ink-500">
           消費明細
         </h3>
         {filteredExpenses.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-500">
+          <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-6 text-center text-xs text-ink-500">
             目前沒有記帳紀錄，點擊上方「快速記帳」開始記錄！
           </div>
         ) : (
@@ -492,26 +492,26 @@ export function BudgetPage({
             return (
               <div
                 key={exp.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-ink-200 bg-white px-4 py-3 shadow-xs"
               >
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex items-center gap-1.5">
                     <span
                       className={`h-2 w-2 rounded-full ${CATEGORY_BAR_COLORS[exp.category]}`}
                     />
-                    <span className="text-[11px] font-bold text-slate-500">
+                    <span className="text-[11px] font-bold text-ink-500">
                       Day {exp.day_num} · {exp.category}
                     </span>
-                    <span className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                    <span className="inline-flex items-center gap-0.5 rounded bg-ink-100 px-1.5 py-0.5 text-[10px] text-ink-600">
                       <CreditCard className="h-2.5 w-2.5" />
                       {exp.payment_method}
                     </span>
                   </div>
-                  <p className="truncate text-sm font-semibold text-slate-900">
+                  <p className="truncate text-sm font-semibold text-ink-900">
                     {exp.item_name}
                   </p>
                   {exp.paid_by && parseNames(exp.split_with).length > 0 && (
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    <p className="mt-0.5 truncate text-[11px] text-ink-500">
                       {exp.paid_by} 付 · {parseNames(exp.split_with).length} 人分，每人約{' '}
                       {formatTwd(twd / parseNames(exp.split_with).length)}
                     </p>
@@ -519,10 +519,10 @@ export function BudgetPage({
                 </div>
 
                 <div className="text-right">
-                  <p className="font-mono text-sm font-bold text-slate-900">
+                  <p className="font-mono text-sm font-bold text-ink-900">
                     {exp.currency} {exp.amount_local.toLocaleString()}
                   </p>
-                  <p className="font-mono text-[11px] text-teal-700">
+                  <p className="font-mono text-[11px] text-brand-700">
                     ≈ NT$ {twd.toLocaleString()}
                   </p>
                 </div>
@@ -531,7 +531,7 @@ export function BudgetPage({
                   <button
                     type="button"
                     onClick={() => openEditModal(exp)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
                     aria-label="編輯花費"
                   >
                     <Edit3 className="h-4 w-4" />
@@ -543,7 +543,7 @@ export function BudgetPage({
                         void onDelete(exp.id);
                       }
                     }}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"
                     aria-label="刪除花費"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -557,16 +557,16 @@ export function BudgetPage({
 
       {/* Quick Add Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/50 sm:items-center sm:p-4">
           <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 className="text-lg font-bold text-ink-900">
                 {editingExpense ? '編輯消費紀錄' : '快速記帳'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -579,7 +579,7 @@ export function BudgetPage({
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
                 placeholder="消費項目（例：一蘭拉麵午餐）*"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
               />
 
               <div className="grid grid-cols-3 gap-2">
@@ -592,12 +592,12 @@ export function BudgetPage({
                   value={amountLocal}
                   onChange={(e) => setAmountLocal(e.target.value)}
                   placeholder="金額 *"
-                  className="col-span-2 rounded-xl border border-slate-200 px-3 py-2.5 font-mono focus:border-teal-600 focus:outline-none"
+                  className="col-span-2 rounded-xl border border-ink-200 px-3 py-2.5 font-mono focus:border-brand-600 focus:outline-none"
                 />
                 <select
                   value={currency}
                   onChange={(e) => handleCurrencyChange(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 font-semibold"
+                  className="rounded-xl border border-ink-200 bg-white px-2.5 py-2.5 font-semibold"
                 >
                   {Object.keys(DEFAULT_RATES).map((cur) => (
                     <option key={cur} value={cur}>
@@ -607,29 +607,29 @@ export function BudgetPage({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-teal-50 px-3.5 py-2 text-xs">
+              <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3.5 py-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-600">匯率</span>
+                  <span className="text-ink-600">匯率</span>
                   <input
                     type="number"
                     step="0.001"
                     value={exchangeRate}
                     onChange={(e) => setExchangeRate(e.target.value)}
-                    className="w-20 rounded-lg border border-teal-200 bg-white px-2 py-1 font-mono text-slate-900"
+                    className="w-20 rounded-lg border border-brand-200 bg-white px-2 py-1 font-mono text-ink-900"
                   />
                 </div>
                 <span className="text-right">
-                  <span className="mr-1.5 text-slate-500">總額</span>
-                  <span className="font-mono font-bold text-teal-800">
+                  <span className="mr-1.5 text-ink-500">總額</span>
+                  <span className="font-mono font-bold text-brand-800">
                     ≈ {formatTwd(previewTwd)}
                   </span>
                 </span>
               </div>
 
               {formPeople.length > 0 ? (
-                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+                <div className="space-y-2.5 rounded-xl border border-ink-200 p-3">
                   <div>
-                    <label className="mb-1.5 block text-xs text-slate-500">誰付的錢</label>
+                    <label className="mb-1.5 block text-xs text-ink-500">誰付的錢</label>
                     <div className="flex flex-wrap gap-1.5">
                       {formPeople.map((name) => (
                         <button
@@ -638,8 +638,8 @@ export function BudgetPage({
                           onClick={() => setPaidBy(name)}
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             paidBy === name
-                              ? 'bg-slate-900 text-white'
-                              : 'border border-slate-200 bg-white text-slate-600'
+                              ? 'bg-ink-900 text-white'
+                              : 'border border-ink-200 bg-white text-ink-600'
                           }`}
                         >
                           {name}
@@ -649,7 +649,7 @@ export function BudgetPage({
                   </div>
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <label className="text-xs text-slate-500">
+                      <label className="text-xs text-ink-500">
                         誰要平分（{splitWith.length} 人）
                       </label>
                       <button
@@ -657,7 +657,7 @@ export function BudgetPage({
                         onClick={() =>
                           setSplitWith(splitWith.length === formPeople.length ? [] : formPeople)
                         }
-                        className="text-[11px] font-semibold text-teal-700"
+                        className="text-[11px] font-semibold text-brand-700"
                       >
                         {splitWith.length === formPeople.length ? '全部取消' : '全選'}
                       </button>
@@ -670,8 +670,8 @@ export function BudgetPage({
                           onClick={() => toggleSplit(name)}
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             splitWith.includes(name)
-                              ? 'bg-teal-700 text-white'
-                              : 'border border-slate-200 bg-white text-slate-500'
+                              ? 'bg-brand-700 text-white'
+                              : 'border border-ink-200 bg-white text-ink-500'
                           }`}
                         >
                           {name}
@@ -692,7 +692,7 @@ export function BudgetPage({
                   )}
                 </div>
               ) : (
-                <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">
                   想分帳的話，先在記帳頁的「旅伴與分帳結算」加入旅伴。
                 </p>
               )}
@@ -703,11 +703,11 @@ export function BudgetPage({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-500">類別</label>
+                  <label className="mb-1 block text-xs text-ink-500">類別</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-xs"
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -717,13 +717,13 @@ export function BudgetPage({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-500">付款</label>
+                  <label className="mb-1 block text-xs text-ink-500">付款</label>
                   <select
                     value={paymentMethod}
                     onChange={(e) =>
                       setPaymentMethod(e.target.value as PaymentMethod)
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-xs"
                   >
                     {PAYMENT_METHODS.map((pm) => (
                       <option key={pm} value={pm}>
@@ -733,30 +733,30 @@ export function BudgetPage({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-500">第幾天</label>
+                  <label className="mb-1 block text-xs text-ink-500">第幾天</label>
                   <input
                     type="number"
                     min={1}
                     value={dayNum}
                     onChange={(e) => setDayNum(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border border-ink-200 px-2.5 py-2 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-slate-500">日期</label>
+                <label className="mb-1 block text-xs text-ink-500">日期</label>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-xs"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-teal-700 py-3 font-bold text-white shadow-sm hover:bg-teal-800"
+                className="w-full rounded-xl bg-brand-700 py-3 font-bold text-white shadow-sm hover:bg-brand-800"
               >
                 {editingExpense ? '更新消費紀錄' : '儲存消費紀錄'}
               </button>
