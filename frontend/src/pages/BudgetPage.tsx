@@ -618,8 +618,11 @@ export function BudgetPage({
                     className="w-20 rounded-lg border border-teal-200 bg-white px-2 py-1 font-mono text-slate-900"
                   />
                 </div>
-                <span className="font-mono font-bold text-teal-800">
-                  ≈ NT$ {previewTwd.toLocaleString()}
+                <span className="text-right">
+                  <span className="mr-1.5 text-slate-500">總額</span>
+                  <span className="font-mono font-bold text-teal-800">
+                    ≈ {formatTwd(previewTwd)}
+                  </span>
                 </span>
               </div>
 
@@ -677,11 +680,15 @@ export function BudgetPage({
                     </div>
                   </div>
                   {splitWith.length > 0 && Number(amountLocal) > 0 && (
-                    <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800">
-                      每人 {currency}{' '}
-                      {(Math.round(perPersonLocal * 100) / 100).toLocaleString()}（≈{' '}
-                      {formatTwd(perPersonTwd)}）
-                    </p>
+                    <div className="flex items-center justify-between rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs">
+                      <span className="text-amber-700">
+                        每人 {currency}{' '}
+                        {(Math.round(perPersonLocal * 100) / 100).toLocaleString()}
+                      </span>
+                      <span className="font-mono font-bold text-amber-800">
+                        ≈ {formatTwd(perPersonTwd)}
+                      </span>
+                    </div>
                   )}
                 </div>
               ) : (
