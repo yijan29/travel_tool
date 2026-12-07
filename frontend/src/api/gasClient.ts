@@ -23,6 +23,14 @@ export class GasAuthError extends Error {
   }
 }
 
+/** 分享連結使用者做了不允許的操作；這筆異動應該捨棄，不要留在離線佇列重試 */
+export class GasForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GasForbiddenError';
+  }
+}
+
 export function isGasConfigured(): boolean {
   return Boolean(GAS_API_URL && !GAS_API_URL.includes('YOUR_GAS_DEPLOYMENT_ID'));
 }
@@ -60,6 +68,7 @@ function normalizeTrips(raw: Record<string, unknown>[]): TripItem[] {
     end_date: String(item.end_date || ''),
     status: item.status === 'archived' ? 'archived' : 'active',
     members: String(item.members || ''),
+    share_key: String(item.share_key || ''),
   }));
 }
 
@@ -163,6 +172,10 @@ async function postToGas<
 
   if (json.status === 'unauthorized') {
     throw new GasAuthError(json.message || '通行碼錯誤或未授權存取', json.code);
+  }
+
+  if (json.status === 'forbidden') {
+    throw new GasForbiddenError(json.message || '沒有權限進行這個操作');
   }
 
   if (json.status !== 'success') {

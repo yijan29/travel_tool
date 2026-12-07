@@ -2,6 +2,7 @@
  * 自助旅行 PWA 後端 API v2.0 — 多旅程架構 (Google Apps Script)
  * 功能：
  * 1. 通行碼驗證 (APP_PASSCODE)：Fail-Closed 保護所有 Google Sheets 與 Drive 資料不被公開存取
+ *    另支援「單一旅程分享連結」：token 為 share:{tripId}:{Trips.share_key} 時，只能讀寫該旅程
  * 2. 多旅程資料表 CRUD：Trips, Itinerary, Accommodations, Expenses, Checklist, POI_Pool（全部以 trip_id 隔離）
  * 3. Google Drive 多旅程相簿讀取、前端壓縮上傳（自動建立 {tripId}/DayN 資料夾）與安全刪除
  * 4. 每日早晨透過 LINE Messaging API 推播當日行程、住宿與「該趟旅程」累積花費（另附 testLineBriefing）
@@ -51,15 +52,120 @@ function verifyPasscode_(providedToken) {
   }
 
   const candidate = String(providedToken || '').trim();
-  if (!safeEqual_(expected, candidate)) {
+  if (safeEqual_(expected, candidate)) {
+    return { ok: true, role: 'owner' };
+  }
+
+  // 分享連結：share:{tripId}:{shareKey}（tripId 本身可能含冒號以外的任何字元，金鑰在最後一段）
+  if (candidate.indexOf('share:') === 0) {
+    const rest = candidate.slice('share:'.length);
+    const sep = rest.lastIndexOf(':');
+    const tripId = sep > 0 ? rest.slice(0, sep) : '';
+    const shareKey = sep > 0 ? rest.slice(sep + 1) : '';
+    if (tripId && shareKey.length >= 16) {
+      const trip = readSheetAsObjects_(SHEET_NAMES.TRIPS).find(
+        (t) => String(t.id) === tripId
+      );
+      const storedKey = trip ? String(trip.share_key || '').trim() : '';
+      if (storedKey && safeEqual_(storedKey, shareKey)) {
+        return { ok: true, role: 'shared', tripId: tripId };
+      }
+    }
     return {
       ok: false,
-      code: 'INVALID_PASSCODE',
-      message: '通行碼錯誤或未授權存取',
+      code: 'INVALID_SHARE_LINK',
+      message: '分享連結無效或已被停用，請向旅程主人索取新的連結',
     };
   }
 
-  return { ok: true };
+  return {
+    ok: false,
+    code: 'INVALID_PASSCODE',
+    message: '通行碼錯誤或未授權存取',
+  };
+}
+
+// 分享連結使用者做了不允許的操作：回傳 forbidden（前端會捨棄該筆異動，不會卡在離線佇列）
+function forbidden_(message) {
+  const err = new Error(message);
+  err.forbidden = true;
+  return err;
+}
+
+// 分享使用者只能改旅程設定中的這些欄位
+const SHARED_TRIP_EDITABLE_FIELDS = ['members', 'timezone'];
+
+function findRowTripId_(sheetName, id) {
+  const row = readSheetAsObjects_(sheetName).find((r) => String(r.id) === String(id));
+  return row ? String(row.trip_id || '') : null;
+}
+
+// 檢查並整理分享使用者的 CRUD 請求；回傳實際要寫入的 data
+function authorizeSharedCrud_(auth, action, sheetName, data) {
+  const tripId = auth.tripId;
+
+  if (sheetName === SHEET_NAMES.TRIPS) {
+    if (action !== 'update' || String(data.id) !== tripId) {
+      throw forbidden_('分享連結不能新增、刪除或修改其他旅程');
+    }
+    const limited = { id: tripId };
+    SHARED_TRIP_EDITABLE_FIELDS.forEach((field) => {
+      if (data[field] !== undefined) limited[field] = data[field];
+    });
+    return limited;
+  }
+
+  if (CHILD_SHEETS.indexOf(sheetName) === -1) {
+    throw forbidden_('分享連結不能修改這個資料表: ' + sheetName);
+  }
+
+  if (data.trip_id !== undefined && String(data.trip_id) !== tripId) {
+    throw forbidden_('分享連結只能修改分享的旅程');
+  }
+
+  if (action === 'create') {
+    const created = Object.assign({}, data, { trip_id: tripId });
+    // 不讓分享使用者自訂 id，避免覆蓋或撞到其他旅程的列
+    delete created.id;
+    if (data.id && findRowTripId_(sheetName, data.id) === null) {
+      created.id = data.id;
+    }
+    return created;
+  }
+
+  if (action === 'update' || action === 'delete') {
+    if (!data.id) throw new Error('缺少 id');
+    if (findRowTripId_(sheetName, data.id) !== tripId) {
+      throw forbidden_('分享連結只能修改分享的旅程');
+    }
+    return data;
+  }
+
+  throw forbidden_('不支援的操作: ' + action);
+}
+
+// 分享使用者的照片只能在 {root}/{tripId} 底下
+function assertSharedPhotoTrip_(auth, tripId) {
+  if (String(tripId || '') !== auth.tripId) {
+    throw forbidden_('分享連結只能存取分享旅程的照片');
+  }
+}
+
+function assertPhotoInTripFolder_(fileId, tripId) {
+  const props = PropertiesService.getScriptProperties();
+  const rootFolderId = props.getProperty('DRIVE_ROOT_FOLDER_ID');
+  if (!rootFolderId) throw new Error('尚未設定 Script Property: DRIVE_ROOT_FOLDER_ID');
+  const tripFolder = getSubFolderIfExists_(
+    DriveApp.getFolderById(rootFolderId),
+    sanitizeFolderName_(tripId, 'default-trip')
+  );
+  if (!tripFolder) throw forbidden_('找不到分享旅程的相簿資料夾');
+  const parents = DriveApp.getFileById(String(fileId)).getParents();
+  while (parents.hasNext()) {
+    // {tripId} / DayN / 照片
+    if (isDescendantOfFolder_(parents.next(), tripFolder.getId(), 2)) return;
+  }
+  throw forbidden_('分享連結只能刪除分享旅程的照片');
 }
 
 function safeEqual_(a, b) {
@@ -93,10 +199,13 @@ function doGet(e) {
       message: auth.message,
     });
   }
+  if (auth.role !== 'owner') {
+    return jsonResponse_({ status: 'forbidden', message: '分享連結請使用 POST API' });
+  }
 
   try {
     if (action === 'getBootstrap') {
-      return jsonResponse_(buildBootstrapPayload_());
+      return jsonResponse_(buildBootstrapPayload_(auth));
     }
 
     if (action === 'getPhotos') {
@@ -138,12 +247,15 @@ function doPost(e) {
 
     const action = request.action;
 
+    const isShared = auth.role === 'shared';
+
     if (action === 'getBootstrap') {
-      return jsonResponse_(buildBootstrapPayload_());
+      return jsonResponse_(buildBootstrapPayload_(auth));
     }
 
     if (action === 'getPhotos') {
       const tripId = request.tripId || '';
+      if (isShared) assertSharedPhotoTrip_(auth, tripId);
       const dayFolder = request.dayFolder || 'Day1';
       const photos = getDrivePhotosByTripAndDay_(tripId, dayFolder);
       return jsonResponse_({
@@ -155,6 +267,7 @@ function doPost(e) {
     }
 
     if (action === 'uploadPhoto') {
+      if (isShared) assertSharedPhotoTrip_(auth, request.tripId);
       const uploaded = uploadDrivePhoto_(request);
       return jsonResponse_({
         status: 'success',
@@ -163,6 +276,7 @@ function doPost(e) {
     }
 
     if (action === 'deletePhoto') {
+      if (isShared) assertPhotoInTripFolder_(request.fileId, auth.tripId);
       const deleted = deleteDrivePhoto_(request.fileId);
       return jsonResponse_({
         status: 'success',
@@ -171,11 +285,17 @@ function doPost(e) {
     }
 
     if (action === 'verifyAuth') {
-      return jsonResponse_({ status: 'success', authenticated: true });
+      return jsonResponse_({
+        status: 'success',
+        authenticated: true,
+        role: auth.role,
+        tripId: auth.tripId || '',
+      });
     }
 
     // 刪除整趟旅程（同時清理旗下 Itinerary / Accommodations / Expenses / Checklist）
     if (action === 'deleteTrip') {
+      if (isShared) throw forbidden_('分享連結不能刪除旅程');
       const tripId = request.data && request.data.id;
       const result = deleteTripCascade_(tripId);
       return jsonResponse_({ status: 'success', action: action, result: result });
@@ -183,10 +303,13 @@ function doPost(e) {
 
     // 通用資料表 CRUD 操作
     const sheetName = request.sheet;
-    const data = request.data || {};
+    let data = request.data || {};
 
     if (!sheetName) {
       throw new Error('請指定目標工作表名稱 (sheet)');
+    }
+    if (isShared) {
+      data = authorizeSharedCrud_(auth, action, sheetName, data);
     }
 
     let result;
@@ -206,20 +329,41 @@ function doPost(e) {
 
     return jsonResponse_({ status: 'success', action: action, result: result });
   } catch (err) {
+    if (err && err.forbidden) {
+      return jsonResponse_({ status: 'forbidden', message: err.message });
+    }
     return jsonResponse_({ status: 'error', message: err.toString() });
   }
 }
 
-function buildBootstrapPayload_() {
-  return {
+function buildBootstrapPayload_(auth) {
+  const payload = {
     status: 'success',
     timestamp: new Date().toISOString(),
+    role: auth.role,
     trips: readSheetAsObjects_(SHEET_NAMES.TRIPS),
     itinerary: readSheetAsObjects_(SHEET_NAMES.ITINERARY),
     accommodations: readSheetAsObjects_(SHEET_NAMES.ACCOMMODATIONS),
     expenses: readSheetAsObjects_(SHEET_NAMES.EXPENSES),
     checklist: readSheetAsObjects_(SHEET_NAMES.CHECKLIST),
   };
+
+  if (auth.role === 'shared') {
+    const onlyTrip = (rows) => rows.filter((r) => String(r.trip_id) === auth.tripId);
+    payload.trips = payload.trips
+      .filter((t) => String(t.id) === auth.tripId)
+      .map((t) => {
+        const copy = Object.assign({}, t);
+        delete copy.share_key;
+        return copy;
+      });
+    payload.itinerary = onlyTrip(payload.itinerary);
+    payload.accommodations = onlyTrip(payload.accommodations);
+    payload.expenses = onlyTrip(payload.expenses);
+    payload.checklist = onlyTrip(payload.checklist);
+  }
+
+  return payload;
 }
 
 // ==========================================
@@ -257,7 +401,7 @@ function readSheetAsObjects_(sheetName) {
 
 // 後來新增的欄位：舊版試算表沒有這些表頭時，寫入前自動補在最右邊
 const OPTIONAL_COLUMNS = {
-  Trips: ['members'],
+  Trips: ['members', 'share_key'],
   Expenses: ['paid_by', 'split_with'],
 };
 

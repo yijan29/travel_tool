@@ -13,6 +13,8 @@ export interface TripItem {
   status: TripStatus;
   /** 旅伴名單，逗號分隔（例：「小明,小華」），供記帳分帳使用 */
   members?: string;
+  /** 分享連結金鑰；只有旅程主人拿得到，空字串代表未分享 */
+  share_key?: string;
 }
 
 export type ItineraryStatus = 'planned' | 'done' | 'skipped';

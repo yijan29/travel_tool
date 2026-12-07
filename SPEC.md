@@ -73,6 +73,7 @@ my-travel-pwa/
 | `start_date` / `end_date` | String | 出發與回程日期 (YYYY-MM-DD) | `2026-05-15` / `2026-05-19` |
 | `status` | String | 狀態（`active` / `archived`） | `active` |
 | `members` | String | 旅伴名單，逗號分隔（記帳分帳用） | `小明,小華,阿美` |
+| `share_key` | String | 分享連結金鑰（空白＝未分享；只回傳給旅程主人） | `（22 字元隨機字串）` |
 
 ### 1. `Itinerary`（每週與單日行程＋交通接駁）
 | 欄位名稱 | 類型 | 說明 | 範例 |
@@ -113,6 +114,11 @@ my-travel-pwa/
 ### 端點總覽（單一 GAS Web App URL）
 * **一次取得全站初始化資料（離線快取用）**：
   * `POST {GAS_URL}`：`{ "action": "getBootstrap", "token": "{APP_PASSCODE}" }`
+* **旅程分享連結**：連結格式 `{網站}/#trip={tripId}&key={share_key}`，前端改以 `token: "share:{tripId}:{share_key}"` 呼叫同一組 API。
+  * 只會拿到該旅程的 `Trips` 列（不含 `share_key`）與該旅程的行程／住宿／記帳／打包資料，照片也只能存取 `{tripId}` 資料夾。
+  * 可新增、修改、刪除該旅程的 `Itinerary`、`Accommodations`、`Expenses`、`Checklist`；`Trips` 只能改 `members`、`timezone`；不能新增或刪除旅程、不能用 GET API。
+  * 越權操作回傳 `{ "status": "forbidden" }`（前端捨棄該筆異動，不會卡在離線佇列）；金鑰錯誤或已停用回傳 `unauthorized`。
+  * 旅程主人清空或更換 `share_key` 即讓舊連結立刻失效。
   * 回傳：`{ "status": "success", "trips": [...], "itinerary": [...], "accommodations": [...], "expenses": [...], "checklist": [...] }`
 * **每日精選照片讀取／上傳／刪除（依旅程分層）**：
   * 讀取：`POST {GAS_URL}` → `{ "action": "getPhotos", "tripId": "trip-busan-2026", "dayFolder": "Day1", "token": "..." }`
@@ -138,6 +144,7 @@ my-travel-pwa/
 * [x] 建立試算表與 `gas/Code.gs`（含 `APP_PASSCODE` 驗證與 `resetAndSeedMultiTripData` 多旅程 6 表一鍵灌檔），部署為 Web App。
 * [x] 前端啟動時呼叫 `getBootstrap` 寫入 `localStorage`；斷網時自動讀取快取並將異動存入待同步佇列，連網後自動補寫回 Google Sheets。
 * [x] 完成行程、住宿、記帳與打包清單的完整新增、修改與刪除。
+* [x] 旅程分享連結：旅程主人可建立、更換或停止分享連結；旅伴免通行碼即可一起檢視與編輯單一旅程，App 回到前景及每分鐘自動同步他人變更。
 
 ### Phase 3：Firecrawl Local + Gemini + Geocoding 分旅程自動化管線
 * [x] 升級 `scraper/scraper_pipeline.py` 相容 Firecrawl Local (Rust v2 API) 與 `uv` 執行流程，加入 Gemini 503/429 自動重試、國別鎖定原文定位、分類 `景點 / 餐廳 / 飲料 / 購物 / 飯店 / 交通/其他`，並以 `trip_id` 從源頭隔離網址清單（`scraper/trips/{trip_id}.txt`）與景點池（`frontend/public/data/pois/{trip_id}.json`）。

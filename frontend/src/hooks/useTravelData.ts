@@ -3,6 +3,7 @@ import {
   fetchBootstrapFromGas,
   fetchLocalPois,
   GasAuthError,
+  GasForbiddenError,
   isGasConfigured,
   mutateGasSheet,
 } from '../api/gasClient';
@@ -34,6 +35,41 @@ import {
   savePendingMutations,
   type PendingMutation,
 } from '../utils/storage';
+import {
+  buildShareToken,
+  clearShareLinkFromLocation,
+  parseShareToken,
+  readShareLinkFromLocation,
+  type ShareCredential,
+} from '../utils/share';
+
+// 開啟分享連結：只在 App 啟動時判斷一次（模組層級記住結果，避免 React StrictMode 重跑）
+let startupShareLink: ShareCredential | null | undefined;
+function resolveStartupShareLink(gasEnabled: boolean): ShareCredential | null {
+  if (startupShareLink !== undefined) return startupShareLink;
+  startupShareLink = null;
+  const link = readShareLinkFromLocation();
+  if (!link) return null;
+  clearShareLinkFromLocation();
+  if (!gasEnabled) return null;
+
+  const stored = loadPasscode();
+  if (stored && !parseShareToken(stored)) {
+    // 旅程主人點自己的分享連結：直接切到那個旅程
+    saveActiveTripId(link.tripId);
+    return null;
+  }
+  const token = buildShareToken(link);
+  if (stored === token) return null; // 已經在這個分享旅程裡
+  if (stored) {
+    // 換到另一個分享旅程：清掉前一個分享旅程的快取與待同步異動
+    clearPasscode();
+    clearPendingMutations();
+    clearTravelCache();
+  }
+  startupShareLink = link;
+  return link;
+}
 
 export type SyncMode = 'synced' | 'offline' | 'demo';
 export type AuthState = 'demo_unconfigured' | 'locked' | 'guest' | 'authenticated';
@@ -50,6 +86,8 @@ const EMPTY_DATA: TravelBootstrapData = {
 
 export function useTravelData() {
   const gasEnabled = isGasConfigured();
+  const pendingShareLink = resolveStartupShareLink(gasEnabled);
+  const shareUnlockStartedRef = useRef(false);
 
   const [passcode, setPasscode] = useState<string | null>(() =>
     gasEnabled ? loadPasscode() : null
@@ -61,7 +99,9 @@ export function useTravelData() {
   });
 
   const [authError, setAuthError] = useState<string | null>(null);
-  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(() => Boolean(pendingShareLink));
+  const shareCredential = useMemo(() => parseShareToken(passcode), [passcode]);
+  const isSharedSession = shareCredential !== null;
 
   const [data, setData] = useState<TravelBootstrapData>(() => {
     if (!gasEnabled) return loadCachedBootstrap() ?? MOCK_BOOTSTRAP_DATA;
@@ -172,9 +212,15 @@ export function useTravelData() {
       try {
         while (remaining.length > 0) {
           const item = remaining[0];
-          await mutateGasSheet(item.sheet, item.action, item.payload, activeToken);
+          try {
+            await mutateGasSheet(item.sheet, item.action, item.payload, activeToken);
+            flushedCount += 1;
+          } catch (itemErr) {
+            if (!(itemErr instanceof GasForbiddenError)) throw itemErr;
+            // 沒有權限的異動不會因重試而成功，直接捨棄
+            showToast(`這筆變更無法儲存：${itemErr.message}`);
+          }
           remaining = remaining.slice(1);
-          flushedCount += 1;
           updatePendingQueue(remaining);
         }
 
@@ -224,7 +270,11 @@ export function useTravelData() {
         }
         setAuthState('authenticated');
         setSyncMode('synced');
-        showToast('解鎖成功，已載入你的多旅程資料');
+        showToast(
+          parseShareToken(trimmed)
+            ? `已開啟分享的旅程：${remote.trips[0]?.name ?? ''}`
+            : '解鎖成功，已載入你的多旅程資料'
+        );
         return true;
       } catch (err) {
         if (err instanceof GasAuthError) {
@@ -264,8 +314,12 @@ export function useTravelData() {
     setAuthError(null);
     setAuthState('locked');
     setSyncMode('offline');
-    showToast('已登出並清除此裝置的私人行程快取');
-  }, [showToast]);
+    showToast(
+      parseShareToken(passcode)
+        ? '已離開分享的旅程'
+        : '已登出並清除此裝置的私人行程快取'
+    );
+  }, [passcode, showToast]);
 
   const syncFromCloud = useCallback(
     async (silent = false) => {
@@ -317,6 +371,31 @@ export function useTravelData() {
       void syncFromCloud(true);
     }
   }, [authState, syncFromCloud]);
+
+  // 從分享連結開啟：自動用分享憑證登入
+  useEffect(() => {
+    if (!pendingShareLink || shareUnlockStartedRef.current) return;
+    shareUnlockStartedRef.current = true;
+    void unlockWithPasscode(buildShareToken(pendingShareLink));
+  }, [pendingShareLink, unlockWithPasscode]);
+
+  // 多人共用旅程：回到 App 時與開著時每分鐘抓一次最新資料，才看得到別人的變更
+  useEffect(() => {
+    if (!gasEnabled || authState !== 'authenticated' || !passcode) return;
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      if (Date.now() - lastRefresh < 20_000) return;
+      lastRefresh = Date.now();
+      void syncFromCloud(true);
+    };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.clearInterval(timer);
+    };
+  }, [authState, gasEnabled, passcode, syncFromCloud]);
 
   // 切換旅程時只載入該旅程專屬的景點池 data/pois/{tripId}.json，完全隔離不混雜
   useEffect(() => {
@@ -381,6 +460,11 @@ export function useTravelData() {
           handleUnauthorized(err.message);
           return;
         }
+        if (err instanceof GasForbiddenError) {
+          showToast(`這筆變更無法儲存：${err.message}`);
+          void syncFromCloud(true);
+          return;
+        }
         console.warn('雲端寫入失敗，加入離線待同步佇列:', err);
         const queuedItem: PendingMutation = {
           id: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -402,6 +486,7 @@ export function useTravelData() {
       handleUnauthorized,
       passcode,
       showToast,
+      syncFromCloud,
       updatePendingQueue,
     ]
   );
@@ -632,6 +717,7 @@ export function useTravelData() {
   );
 
   return {
+    isSharedSession,
     trips: data.trips,
     activeTrip,
     activeItinerary,

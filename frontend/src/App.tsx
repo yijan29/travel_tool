@@ -9,12 +9,15 @@ import {
   KeyRound,
   LogOut,
   RefreshCw,
+  Share2,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { LockScreen } from './components/LockScreen';
 import { PhotoUploadModal } from './components/PhotoUploadModal';
+import { ShareTripModal } from './components/ShareTripModal';
 import {
   getCountryFlag,
   TripManagerModal,
@@ -41,12 +44,14 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('itinerary');
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [tripModalOpen, setTripModalOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [uploadModalTargetId, setUploadModalTargetId] = useState<string | null>(null);
   const [persistentError, setPersistentError] = useState<string | null>(null);
   const [copiedBannerError, setCopiedBannerError] = useState(false);
 
   const {
     trips,
+    isSharedSession,
     activeTrip,
     activeItinerary,
     activeAccommodations,
@@ -151,9 +156,13 @@ export function App() {
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
-            onClick={() => setTripModalOpen(true)}
-            className="flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 text-left transition hover:bg-slate-100"
-            title="切換或管理旅程"
+            onClick={() => {
+              if (!isSharedSession) setTripModalOpen(true);
+            }}
+            className={`flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 text-left transition ${
+              isSharedSession ? 'cursor-default' : 'hover:bg-slate-100'
+            }`}
+            title={isSharedSession ? '朋友分享給你的旅程' : '切換或管理旅程'}
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-lg text-white shadow-xs">
               {getCountryFlag(activeTrip.country_code)}
@@ -163,9 +172,17 @@ export function App() {
                 <h1 className="truncate text-sm font-extrabold leading-tight text-slate-900">
                   {activeTrip.name}
                 </h1>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                {!isSharedSession && (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                )}
               </div>
-              <p className="truncate text-[11px] font-medium text-slate-500">
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500">
+                {isSharedSession && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                    <Users className="h-2.5 w-2.5" />
+                    共享旅程
+                  </span>
+                )}
                 {TAB_TITLES[activeTab]}
               </p>
             </div>
@@ -199,6 +216,17 @@ export function App() {
 
             {authState === 'authenticated' && (
               <>
+                {!isSharedSession && (
+                  <button
+                    type="button"
+                    onClick={() => setShareModalOpen(true)}
+                    title="分享這個旅程給旅伴"
+                    className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                    aria-label="分享旅程"
+                  >
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -217,11 +245,17 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm('確定要鎖定登出並清除此裝置的私人行程快取嗎？')) {
+                    if (
+                      window.confirm(
+                        isSharedSession
+                          ? '確定要離開這個分享的旅程嗎？之後要再用分享連結才能進來。'
+                          : '確定要鎖定登出並清除此裝置的私人行程快取嗎？'
+                      )
+                    ) {
                       lockAndLogout();
                     }
                   }}
-                  title="鎖定登出"
+                  title={isSharedSession ? '離開分享的旅程' : '鎖定登出'}
                   className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                   aria-label="鎖定登出"
                 >
@@ -357,7 +391,15 @@ export function App() {
       </main>
 
       {/* Multi-Trip Manager Modal */}
-      {tripModalOpen && (
+      {shareModalOpen && !isSharedSession && (
+        <ShareTripModal
+          trip={activeTrip}
+          onUpdateTrip={updateTrip}
+          onClose={() => setShareModalOpen(false)}
+        />
+      )}
+
+      {tripModalOpen && !isSharedSession && (
         <TripManagerModal
           trips={trips}
           activeTripId={activeTrip.id}
