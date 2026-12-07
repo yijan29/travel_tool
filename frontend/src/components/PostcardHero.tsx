@@ -46,17 +46,22 @@ export function PostcardHero({ trip }: PostcardHeroProps) {
   return (
     <section
       aria-label={`${place} 旅程`}
-      className="retro-double-rule bg-brand-700 px-4 pb-4 pt-3 text-center"
+      className="retro-double-rule relative overflow-hidden bg-brand-700 px-4 pb-4 pt-9 text-center"
     >
-      <p className="-mb-1 -rotate-6 font-[family-name:var(--font-script)] text-xl text-retro-gold">
+      {/* 放大的白邊手寫字，半透明墊在地名後面當背景 */}
+      <p
+        aria-hidden="true"
+        className="retro-script-outline pointer-events-none absolute -left-2 top-0 -rotate-[8deg] whitespace-nowrap font-[family-name:var(--font-script)] text-[3.75rem] leading-none text-retro-gold opacity-55"
+      >
         Greetings from
       </p>
+      <span className="sr-only">Greetings from</span>
       <h2
-        className={`retro-postcard-text font-black leading-tight tracking-[0.1em] ${titleSizeClass(place)}`}
+        className={`retro-postcard-text relative font-black leading-tight tracking-[0.1em] ${titleSizeClass(place)}`}
       >
         {place}
       </h2>
-      <p className="mt-1 text-[11px] font-semibold tracking-[0.3em] text-ink-50">{meta}</p>
+      <p className="relative mt-1 text-[11px] font-semibold tracking-[0.3em] text-ink-50">{meta}</p>
     </section>
   );
 }

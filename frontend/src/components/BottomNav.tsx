@@ -24,9 +24,10 @@ export function BottomNav({ activeTab, onChange }: BottomNavProps) {
   return (
     <nav
       aria-label="主導覽列"
-      className="fixed bottom-0 inset-x-0 z-30 border-t-[3px] border-retro-red bg-ink-900 safe-bottom"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 safe-bottom"
     >
-      <div className="mx-auto grid max-w-xl grid-cols-5">
+      {/* 浮動的半透明咖啡色膠囊，後面的內容會模糊透出來 */}
+      <div className="pointer-events-auto mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-full border border-white/15 bg-ink-950/65 p-1.5 shadow-lg shadow-ink-950/30 backdrop-blur-xl">
         {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
           const isActive = activeTab === key;
           return (
@@ -34,22 +35,18 @@ export function BottomNav({ activeTab, onChange }: BottomNavProps) {
               key={key}
               type="button"
               onClick={() => onChange(key)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium transition-colors ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium transition-colors ${
                 isActive
-                  ? 'font-black text-ink-50'
-                  : 'text-ink-300 hover:text-ink-50'
+                  ? 'bg-white/20 font-black text-ink-50'
+                  : 'text-ink-200 hover:bg-white/10 hover:text-ink-50'
               }`}
             >
-              <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                  isActive ? 'text-retro-gold' : ''
-                }`}
-              >
-                <Icon className="h-5 w-5" strokeWidth={isActive ? 2.3 : 1.9} />
-              </span>
-              <span className={isActive ? 'border-b-2 border-retro-gold' : 'border-b-2 border-transparent'}>
-                {label}
-              </span>
+              <Icon
+                className={`h-5 w-5 ${isActive ? 'text-retro-gold' : ''}`}
+                strokeWidth={isActive ? 2.3 : 1.9}
+              />
+              <span className="whitespace-nowrap">{label}</span>
             </button>
           );
         })}

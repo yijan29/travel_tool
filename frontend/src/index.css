@@ -79,6 +79,12 @@
     6px 6px 0 var(--color-ink-950);
 }
 
+/* 手寫字加白邊（白邊畫在字的下面，不會吃掉字形） */
+.retro-script-outline {
+  -webkit-text-stroke: 6px #fff;
+  paint-order: stroke fill;
+}
+
 /* 郵戳標籤：雙框、微微歪斜；顏色跟著 text-* */
 .retro-stamp {
   display: inline-block;
