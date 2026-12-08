@@ -103,6 +103,19 @@
   border-bottom: 4px double var(--color-ink-50);
 }
 
+/*
+ * iOS Safari 遇到字小於 16px 的輸入框會自動放大畫面，輸入完不會縮回來。
+ * 觸控裝置上輸入框一律至少 16px（不加 layer，蓋過 text-xs 等 utility）；
+ * 不用 maximum-scale=1，才不會連手動捏合縮放都一起關掉。
+ */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* 原本 font-mono 的地方（時間、金額、數字）保留等寬數字，讓欄位對齊 */
 .font-mono {
   font-variant-numeric: tabular-nums;
