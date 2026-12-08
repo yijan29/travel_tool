@@ -94,6 +94,11 @@ function toAccommodationRow(item: AccommodationItem): Record<string, unknown> {
   return { ...item, images: (item.images ?? []).join('\n') };
 }
 
+/** 行程參考圖同樣存成一格、換行分隔 */
+function toItineraryRow(item: ItineraryItem): Record<string, unknown> {
+  return { ...item, images: (item.images ?? []).join('\n') };
+}
+
 export function useTravelData() {
   const gasEnabled = isGasConfigured();
   const pendingShareLink = resolveStartupShareLink(gasEnabled);
@@ -585,7 +590,7 @@ export function useTravelData() {
       };
       persist({ ...data, itinerary: [...data.itinerary, created] });
       showToast(`已新增行程：${created.title}`);
-      await syncMutation('Itinerary', 'create', { ...created });
+      await syncMutation('Itinerary', 'create', toItineraryRow(created));
     },
     [activeTrip.id, data, persist, showToast, syncMutation]
   );
@@ -596,7 +601,7 @@ export function useTravelData() {
         ...data,
         itinerary: data.itinerary.map((it) => (it.id === item.id ? item : it)),
       });
-      await syncMutation('Itinerary', 'update', { ...item });
+      await syncMutation('Itinerary', 'update', toItineraryRow(item));
     },
     [data, persist, syncMutation]
   );
@@ -611,7 +616,7 @@ export function useTravelData() {
         itinerary: data.itinerary.map((it) => byId.get(it.id) ?? it),
       });
       for (const item of changed) {
-        await syncMutation('Itinerary', 'update', { ...item });
+        await syncMutation('Itinerary', 'update', toItineraryRow(item));
       }
     },
     [data, persist, syncMutation]
@@ -837,6 +842,10 @@ export function useTravelData() {
 
   const uploadNoteImage = useCallback((file: File) => uploadImage(file, 'Notes'), [uploadImage]);
   const uploadStayImage = useCallback((file: File) => uploadImage(file, 'Stays'), [uploadImage]);
+  const uploadItineraryImage = useCallback(
+    (file: File) => uploadImage(file, 'ItineraryRefs'),
+    [uploadImage]
+  );
 
   return {
     isSharedSession,
@@ -886,5 +895,6 @@ export function useTravelData() {
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
+    uploadItineraryImage,
   };
 }

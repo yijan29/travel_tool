@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { ItineraryItem, ItineraryStatus } from '../types/travel';
 import { buildGoogleMapsSearchUrl } from '../utils/geo';
+import { ImagePickerField } from './ImageAttachments';
 import {
   convertSlotBetweenZones,
   getZoneShortName,
@@ -15,6 +16,8 @@ interface ItineraryModalProps {
   defaultDate: string;
   /** 旅程出發日；有的話「第幾天」由日期自動算出，不用另外填 */
   tripStartDate: string;
+  /** 參考圖：壓縮並上傳一張，回傳網址 */
+  onUploadImage: (file: File) => Promise<string>;
   destTimeZone: string;
   onClose: () => void;
   onSave: (
@@ -29,6 +32,7 @@ export function ItineraryModal({
   defaultDay,
   defaultDate,
   tripStartDate,
+  onUploadImage,
   destTimeZone,
   onClose,
   onSave,
@@ -50,6 +54,8 @@ export function ItineraryModal({
   const [category, setCategory] = useState(initialItem?.category ?? '景點');
   const [transitNote, setTransitNote] = useState(initialItem?.transit_note ?? '');
   const [note, setNote] = useState(initialItem?.note ?? '');
+  const [images, setImages] = useState<string[]>(initialItem?.images ?? []);
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [latStr, setLatStr] = useState(
     initialItem?.lat !== null && initialItem?.lat !== undefined
       ? String(initialItem.lat)
@@ -67,7 +73,7 @@ export function ItineraryModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || dateInvalid) return;
+    if (!title.trim() || dateInvalid || uploadingImages) return;
 
     setSubmitting(true);
     const lat = latStr.trim() ? Number(latStr) : null;
@@ -98,6 +104,7 @@ export function ItineraryModal({
       travel_min: movedToOtherDay ? null : (initialItem?.travel_min ?? null),
       // 目的地時區存空白（跟著旅程時區走），只有選台灣時才記下來
       time_zone: timeZone === destTimeZone ? '' : timeZone,
+      images,
     };
 
     try {
@@ -303,6 +310,14 @@ export function ItineraryModal({
             />
           </div>
 
+          <ImagePickerField
+            label="參考圖（菜單、門票、航班截圖…）"
+            images={images}
+            onChange={setImages}
+            onUpload={onUploadImage}
+            onUploadingChange={setUploadingImages}
+          />
+
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block font-medium text-ink-700">
@@ -342,7 +357,7 @@ export function ItineraryModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || dateInvalid}
+              disabled={submitting || dateInvalid || uploadingImages}
               className="flex-1 rounded-xl bg-brand-700 py-2.5 font-semibold text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
             >
               {submitting ? '儲存中...' : '儲存行程'}

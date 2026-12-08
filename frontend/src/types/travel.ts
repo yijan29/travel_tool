@@ -49,6 +49,8 @@ export interface ItineraryItem {
   travel_min?: number | null;
   /** time_slot 用的時區（例如台灣出發的航班填 'Asia/Taipei'）；空白代表旅程目的地時區 */
   time_zone?: string;
+  /** 行程參考圖（菜單、門票、航班截圖…）網址；和當天相簿分開，試算表裡以換行分隔存在 images 欄 */
+  images?: string[];
 }
 
 export interface AccommodationItem {

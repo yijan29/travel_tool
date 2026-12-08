@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   BedDouble,
   CalendarRange,
   Check,
   Copy,
   Edit3,
-  ImagePlus,
   KeyRound,
-  Loader2,
   Maximize2,
   Navigation,
   Plus,
@@ -16,9 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { DriverCardModal } from '../components/DriverCardModal';
+import { ImagePickerField, ImageThumbStrip } from '../components/ImageAttachments';
 import type { AccommodationItem } from '../types/travel';
 import { buildGoogleMapsDirectionsUrl } from '../utils/geo';
-import { sizedImageUrl } from '../utils/photoUrl';
 
 interface AccommodationsPageProps {
   accommodations: AccommodationItem[];
@@ -29,8 +27,6 @@ interface AccommodationsPageProps {
   onUploadImage: (file: File) => Promise<string>;
 }
 
-const MAX_STAY_IMAGES = 8;
-
 export function AccommodationsPage({
   accommodations,
   onCreate,
@@ -40,9 +36,7 @@ export function AccommodationsPage({
 }: AccommodationsPageProps) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const [viewImage, setViewImage] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [formKey, setFormKey] = useState(0);
   const [driverCardItem, setDriverCardItem] = useState<AccommodationItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -66,27 +60,8 @@ export function AccommodationsPage({
     setWifiPassword('');
     setNotes('');
     setImages([]);
-    setUploadError('');
-  };
-
-  // 可一次選多張，逐張壓縮上傳；超過上限的忽略
-  const handlePickImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    const room = MAX_STAY_IMAGES - images.length;
-    if (files.length === 0 || room <= 0) return;
-    setUploading(true);
-    setUploadError('');
-    try {
-      for (const file of files.slice(0, room)) {
-        const url = await onUploadImage(file);
-        setImages((prev) => [...prev, url]);
-      }
-    } catch (err) {
-      setUploadError(`圖片上傳失敗：${err instanceof Error ? err.message : '請稍後再試'}`);
-    } finally {
-      setUploading(false);
-    }
+    // 換一張表單時重置圖片欄（清掉上一次的錯誤訊息）
+    setFormKey((k) => k + 1);
   };
 
   const openCreateForm = () => {
@@ -104,7 +79,7 @@ export function AccommodationsPage({
     setWifiPassword(acc.wifi_password);
     setNotes(acc.notes);
     setImages(acc.images ?? []);
-    setUploadError('');
+    setFormKey((k) => k + 1);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -243,60 +218,14 @@ export function AccommodationsPage({
             className="w-full rounded-xl border border-ink-200 px-3 py-2 text-xs"
           />
 
-          {/* 住宿圖片：訂房截圖、房間、大門照片… */}
-          <div className="space-y-2">
-            <p className="text-xs text-ink-500">
-              圖片（訂房確認、大門、房間…）{images.length > 0 && `　${images.length}/${MAX_STAY_IMAGES}`}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {images.map((url, idx) => (
-                <div
-                  key={`${idx}-${url.slice(-24)}`}
-                  className="relative h-20 w-20 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
-                >
-                  <img
-                    src={sizedImageUrl(url, 'mini')}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                    className="absolute right-1 top-1 rounded-full bg-ink-950/70 p-1 text-white"
-                    aria-label="移除這張圖片"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              {images.length < MAX_STAY_IMAGES && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={uploading}
-                  className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-300 text-[11px] font-bold text-ink-500 hover:bg-ink-50 disabled:opacity-60"
-                >
-                  {uploading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <ImagePlus className="h-5 w-5" />
-                  )}
-                  {uploading ? '上傳中' : '加圖片'}
-                </button>
-              )}
-            </div>
-            {uploadError && (
-              <p className="text-[11px] font-semibold text-retro-red">{uploadError}</p>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => void handlePickImages(e)}
-            />
-          </div>
+          <ImagePickerField
+            key={formKey}
+            label="圖片（訂房確認、大門、房間…）"
+            images={images}
+            onChange={setImages}
+            onUpload={onUploadImage}
+            onUploadingChange={setUploading}
+          />
 
           <button
             type="submit"
@@ -432,27 +361,7 @@ export function AccommodationsPage({
                     </p>
                   )}
 
-                  {(acc.images ?? []).length > 0 && (
-                    <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-                      {(acc.images ?? []).map((url, idx) => (
-                        <button
-                          key={`${idx}-${url.slice(-24)}`}
-                          type="button"
-                          onClick={() => setViewImage(url)}
-                          className="h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
-                          aria-label={`放大 ${acc.hotel_name} 的第 ${idx + 1} 張圖片`}
-                        >
-                          <img
-                            src={sizedImageUrl(url, 'mini')}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <ImageThumbStrip images={acc.images ?? []} label={acc.hotel_name} />
 
                   {/* Big actions */}
                   <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -478,30 +387,6 @@ export function AccommodationsPage({
               </article>
             );
           })}
-        </div>
-      )}
-
-      {viewImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="住宿圖片"
-          onClick={() => setViewImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/90 p-4"
-        >
-          <img
-            src={sizedImageUrl(viewImage, 'full')}
-            alt=""
-            className="max-h-full max-w-full rounded-lg object-contain"
-          />
-          <button
-            type="button"
-            onClick={() => setViewImage(null)}
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white"
-            aria-label="關閉"
-          >
-            <X className="h-5 w-5" />
-          </button>
         </div>
       )}
 

@@ -96,6 +96,7 @@ function normalizeItinerary(
     sort_order: toNumberOrNull(item.sort_order),
     travel_min: toNumberOrNull(item.travel_min),
     time_zone: String(item.time_zone || ''),
+    images: splitImageUrls(item.images),
   }));
 }
 
@@ -115,11 +116,16 @@ function normalizeAccommodations(
     lat: toNumberOrNull(item.lat),
     lng: toNumberOrNull(item.lng),
     notes: String(item.notes || ''),
-    images: String(item.images || '')
-      .split('\n')
-      .map((url) => url.trim())
-      .filter(Boolean),
+    images: splitImageUrls(item.images),
   }));
+}
+
+/** 試算表一格裡用換行分隔的多個圖片網址 → 陣列 */
+function splitImageUrls(value: unknown): string[] {
+  return String(value || '')
+    .split('\n')
+    .map((url) => url.trim())
+    .filter(Boolean);
 }
 
 function normalizeExpenses(

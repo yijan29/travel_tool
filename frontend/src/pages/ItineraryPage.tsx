@@ -38,6 +38,7 @@ import {
   TrainFront,
   Trash2,
 } from 'lucide-react';
+import { ImageThumbStrip } from '../components/ImageAttachments';
 import { ItineraryModal } from '../components/ItineraryModal';
 import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import type {
@@ -83,6 +84,8 @@ interface ItineraryPageProps {
   onUpdate: (item: ItineraryItem) => Promise<void>;
   onReorder: (changed: ItineraryItem[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  /** 行程參考圖：壓縮並上傳一張，回傳網址 */
+  onUploadImage: (file: File) => Promise<string>;
 }
 
 type DragHandleProps = Pick<
@@ -219,6 +222,7 @@ export function ItineraryPage({
   onUpdate,
   onReorder,
   onDelete,
+  onUploadImage,
 }: ItineraryPageProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null);
@@ -806,6 +810,11 @@ export function ItineraryPage({
                             </p>
                           )}
 
+                          <ImageThumbStrip
+                            images={item.images ?? []}
+                            label={`「${item.title}」`}
+                          />
+
                           {linkedPhotos.length > 0 && (
                             <div className="flex items-center gap-1.5 pt-0.5">
                               {linkedPhotos
@@ -936,6 +945,7 @@ export function ItineraryPage({
           defaultDay={selectedDay}
           defaultDate={dateByDay.get(selectedDay) ?? ''}
           tripStartDate={activeTrip.start_date}
+          onUploadImage={onUploadImage}
           destTimeZone={destTimeZone}
           onClose={() => setModalOpen(false)}
           onSave={handleSave}

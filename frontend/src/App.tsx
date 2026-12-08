@@ -100,6 +100,7 @@ export function App() {
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
+    uploadItineraryImage,
   } = useTravelData();
 
   const {
@@ -346,6 +347,7 @@ export function App() {
             onCreate={createItinerary}
             onUpdate={updateItinerary}
             onReorder={updateItineraryBatch}
+            onUploadImage={uploadItineraryImage}
             onDelete={deleteItinerary}
           />
         )}
