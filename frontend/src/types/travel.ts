@@ -88,6 +88,8 @@ export interface ChecklistItem {
   item_name: string;
   is_packed: boolean;
   note: string;
+  /** 已經帶好這項的旅伴，逗號分隔；旅程有旅伴名單時以這欄為準 */
+  packed_by?: string;
 }
 
 export interface PoiItem {

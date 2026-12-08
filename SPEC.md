@@ -100,7 +100,9 @@ my-travel-pwa/
 * `Trips.members`、`Expenses.paid_by`、`Expenses.split_with` 為後來新增的欄位：舊版試算表不必手動加表頭，GAS 第一次寫入時會自動補在最右邊。
 
 ### 4. `Checklist`（行前打包與待辦清單）
-* 欄位：`id`, **`trip_id`**, `category`（證件金錢/電子3C/衣物日用/常備藥品/其他）, `item_name`, `is_packed`, `note`。
+* 欄位：`id`, **`trip_id`**, `category`（證件金錢/電子3C/衣物日用/常備藥品/其他）, `item_name`, `is_packed`, `note`, `packed_by`。
+* `packed_by`：已帶好這項的旅伴，逗號分隔（例：`小明,小華`），旅伴名單沿用 `Trips.members`，和記帳共用。旅程有旅伴時以這欄為準，每人各自勾選；沒有旅伴時沿用 `is_packed` 單一勾選。
+* 勾選時前端只送 `{ id, packed_toggle_name, packed_toggle_value }`，由 GAS 在鎖內讀出目前名單再加減一人，兩人同時勾同一項不會互相蓋掉。`packed_by` 欄位第一次勾選時自動補上表頭。
 
 ### 5. `POI_Pool`（爬蟲景點池同步表，可選）
 * 欄位：`id`, `name`, `local_name`, `english_name`, `category`（景點/餐廳/飲料/購物/飯店/交通/其他）, `city_or_area`, `country_code`, `summary`, `recommended_items`, `estimated_stay_minutes`, `lat`, `lng`, `mention_count`, `google_maps_url`。

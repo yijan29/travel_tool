@@ -351,6 +351,7 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       item_name: '護照＋韓國電子入境申報（e-Arrival Card）',
       is_packed: true,
       note: '起飛前 72 小時內線上填妥截圖',
+      packed_by: '小明,小華,阿美',
     },
     {
       id: 'chk-bs-02',
@@ -358,6 +359,7 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       category: '電子3C',
       item_name: '韓國 eSIM ＋ 220V 雙圓孔轉接頭 ＋ 行動電源',
       is_packed: false,
+      packed_by: '小華',
       note: '手機先裝 Naver Map、Papago 與 Uber',
     },
     {

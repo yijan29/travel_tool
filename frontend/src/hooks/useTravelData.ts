@@ -35,6 +35,7 @@ import {
   savePendingMutations,
   type PendingMutation,
 } from '../utils/storage';
+import { joinNames, parseNames } from '../utils/split';
 import {
   buildShareToken,
   clearShareLinkFromLocation,
@@ -704,6 +705,28 @@ export function useTravelData() {
     [data, persist, syncMutation]
   );
 
+  // 旅伴各自勾選：只送「誰、勾或取消」，由後端合併名單，避免同時勾同一項時互相蓋掉
+  const toggleChecklistMember = useCallback(
+    async (item: ChecklistItem, name: string) => {
+      const current = parseNames(item.packed_by);
+      const packed = !current.includes(name);
+      const updated: ChecklistItem = {
+        ...item,
+        packed_by: joinNames(packed ? [...current, name] : current.filter((n) => n !== name)),
+      };
+      persist({
+        ...data,
+        checklist: data.checklist.map((c) => (c.id === item.id ? updated : c)),
+      });
+      await syncMutation('Checklist', 'update', {
+        id: item.id,
+        packed_toggle_name: name,
+        packed_toggle_value: packed,
+      });
+    },
+    [data, persist, syncMutation]
+  );
+
   const deleteChecklistItem = useCallback(
     async (id: string) => {
       persist({
@@ -755,6 +778,7 @@ export function useTravelData() {
     deleteExpense,
     createChecklistItem,
     toggleChecklistItem,
+    toggleChecklistMember,
     deleteChecklistItem,
   };
 }

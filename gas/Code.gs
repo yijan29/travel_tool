@@ -403,6 +403,7 @@ function readSheetAsObjects_(sheetName) {
 const OPTIONAL_COLUMNS = {
   Trips: ['members', 'share_key'],
   Expenses: ['paid_by', 'split_with'],
+  Checklist: ['packed_by'],
 };
 
 function ensureOptionalColumns_(sheet, sheetName, data) {
@@ -442,6 +443,10 @@ function updateRowById_(sheetName, data) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet) throw new Error('找不到工作表: ' + sheetName);
 
+  if (sheetName === SHEET_NAMES.CHECKLIST && data.packed_toggle_name !== undefined) {
+    return togglePackedBy_(sheet, data);
+  }
+
   ensureOptionalColumns_(sheet, sheetName, data);
   const values = sheet.getDataRange().getValues();
   const headers = values[0].map((h) => String(h).trim());
@@ -459,6 +464,38 @@ function updateRowById_(sheetName, data) {
     }
   }
   throw new Error('找不到指定的 id: ' + data.id);
+}
+
+// 打包清單「誰已經帶了」：在伺服器端讀出目前名單再加入或移除一個人，
+// 兩個旅伴同時勾同一項時不會互相蓋掉
+function togglePackedBy_(sheet, data) {
+  const name = String(data.packed_toggle_name || '').trim();
+  if (!name) throw new Error('缺少旅伴名字');
+  const packed = data.packed_toggle_value === true || String(data.packed_toggle_value) === 'true';
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    ensureOptionalColumns_(sheet, SHEET_NAMES.CHECKLIST, { packed_by: '' });
+    const values = sheet.getDataRange().getValues();
+    const headers = values[0].map((h) => String(h).trim());
+    const idCol = headers.indexOf('id');
+    const packedCol = headers.indexOf('packed_by');
+    for (let r = 1; r < values.length; r++) {
+      if (String(values[r][idCol]) !== String(data.id)) continue;
+      const names = String(values[r][packedCol] || '')
+        .split(/[,，、]/)
+        .map((n) => n.trim())
+        .filter((n) => n && n !== name);
+      if (packed) names.push(name);
+      const packedBy = names.join(',');
+      sheet.getRange(r + 1, packedCol + 1).setValue(packedBy);
+      return { id: data.id, packed_by: packedBy };
+    }
+    throw new Error('找不到指定的 id: ' + data.id);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function deleteRowById_(sheetName, id) {
@@ -946,14 +983,14 @@ function seedMultiTripSheets_(overwriteExisting) {
     },
     {
       name: SHEET_NAMES.CHECKLIST,
-      headers: ['id', 'trip_id', 'category', 'item_name', 'is_packed', 'note'],
+      headers: ['id', 'trip_id', 'category', 'item_name', 'is_packed', 'note', 'packed_by'],
       rows: [
-        ['chk-bs-01', BUSAN_ID, '證件金錢', '護照＋韓國電子入境申報（e-Arrival Card）', true, '起飛前 72 小時內線上填妥'],
-        ['chk-bs-02', BUSAN_ID, '證件金錢', 'WOWPASS / T-money ＋ 韓元現金 ＋ 信用卡', true, '地鐵站機台可儲值'],
-        ['chk-bs-03', BUSAN_ID, '電子3C', '韓國 eSIM ＋ 220V 雙圓孔轉接頭 ＋ 行動電源', false, '手機先裝 Naver Map 與 Papago'],
-        ['chk-bs-04', BUSAN_ID, '衣物日用', '防風外套 ＋ 好走運動鞋 ＋ 折疊購物袋', false, '甘川洞與白淺灘階梯多'],
-        ['chk-ky-01', KYOTO_ID, '證件金錢', '護照 ＋ Visit Japan Web QR ＋ 日幣現金 ＋ ICOCA', false, '截圖備份於手機相簿'],
-        ['chk-ky-02', KYOTO_ID, '電子3C', '日本 eSIM ＋ 行動電源 ＋ GaN 快充頭', false, '日本插座同台灣無需轉接頭'],
+        ['chk-bs-01', BUSAN_ID, '證件金錢', '護照＋韓國電子入境申報（e-Arrival Card）', true, '起飛前 72 小時內線上填妥', '小明,小華,阿美'],
+        ['chk-bs-02', BUSAN_ID, '證件金錢', 'WOWPASS / T-money ＋ 韓元現金 ＋ 信用卡', true, '地鐵站機台可儲值', '小明,小華,阿美'],
+        ['chk-bs-03', BUSAN_ID, '電子3C', '韓國 eSIM ＋ 220V 雙圓孔轉接頭 ＋ 行動電源', false, '手機先裝 Naver Map 與 Papago', '小華'],
+        ['chk-bs-04', BUSAN_ID, '衣物日用', '防風外套 ＋ 好走運動鞋 ＋ 折疊購物袋', false, '甘川洞與白淺灘階梯多', ''],
+        ['chk-ky-01', KYOTO_ID, '證件金錢', '護照 ＋ Visit Japan Web QR ＋ 日幣現金 ＋ ICOCA', false, '截圖備份於手機相簿', ''],
+        ['chk-ky-02', KYOTO_ID, '電子3C', '日本 eSIM ＋ 行動電源 ＋ GaN 快充頭', false, '日本插座同台灣無需轉接頭', '小明'],
       ],
     },
     {

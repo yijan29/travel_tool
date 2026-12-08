@@ -145,6 +145,7 @@ function normalizeChecklist(
     item_name: String(item.item_name || ''),
     is_packed: toBoolean(item.is_packed),
     note: String(item.note || ''),
+    packed_by: String(item.packed_by || ''),
   }));
 }
 

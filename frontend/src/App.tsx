@@ -89,6 +89,7 @@ export function App() {
     deleteExpense,
     createChecklistItem,
     toggleChecklistItem,
+    toggleChecklistMember,
     deleteChecklistItem,
   } = useTravelData();
 
@@ -387,6 +388,8 @@ export function App() {
             onDeletePhoto={deletePhoto}
             onCreateChecklist={createChecklistItem}
             onToggleChecklist={toggleChecklistItem}
+            onToggleChecklistMember={toggleChecklistMember}
+            onUpdateTrip={updateTrip}
             onDeleteChecklist={deleteChecklistItem}
             onNotify={showToast}
           />
