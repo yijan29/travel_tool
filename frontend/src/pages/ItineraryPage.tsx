@@ -489,13 +489,6 @@ export function ItineraryPage({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => onSelectDay(dayList.length + 1)}
-              className="shrink-0 self-stretch rounded-md border-2 border-dashed border-ink-400 px-3 text-xs font-semibold text-ink-600 hover:border-brand-600 hover:text-brand-700"
-            >
-              ＋ Day {dayList.length + 1}
-            </button>
           </div>
 
           {/* Day summary bar */}
