@@ -62,7 +62,9 @@ import {
   DESTINATION_TIMEZONES,
   formatLiveDualClock,
   getOffsetSummary,
+  getItemTimeZone,
   getTimeZoneOption,
+  getZoneShortName,
 } from '../utils/timezone';
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
 
@@ -265,11 +267,14 @@ export function ItineraryPage({
   );
 
   const dayItems = useMemo(
-    () => sortDayItems(items.filter((it) => it.day_num === selectedDay)),
-    [items, selectedDay]
+    () => sortDayItems(items.filter((it) => it.day_num === selectedDay), destTimeZone),
+    [items, selectedDay, destTimeZone]
   );
 
-  const timeConflicts = useMemo(() => findTimeConflicts(dayItems), [dayItems]);
+  const timeConflicts = useMemo(
+    () => findTimeConflicts(dayItems, destTimeZone),
+    [dayItems, destTimeZone]
+  );
 
   const dragSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -403,7 +408,10 @@ export function ItineraryPage({
       {viewMode === 'week' ? (
         <div className="space-y-3">
           {dayList.map((day) => {
-            const list = sortDayItems(items.filter((it) => it.day_num === day));
+            const list = sortDayItems(
+              items.filter((it) => it.day_num === day),
+              destTimeZone
+            );
             const dateStr = dateByDay.get(day);
             return (
               <div
@@ -437,6 +445,11 @@ export function ItineraryPage({
                           <span className="shrink-0 font-mono font-bold text-brand-700">
                             {it.time_slot}
                           </span>
+                          {getItemTimeZone(it, destTimeZone) !== destTimeZone && (
+                            <span className="shrink-0 rounded bg-sky-50 px-1 text-[10px] font-bold text-sky-700">
+                              {getZoneShortName(getItemTimeZone(it, destTimeZone))}
+                            </span>
+                          )}
                           <span
                             className={`truncate ${
                               it.status === 'done'
@@ -634,6 +647,7 @@ export function ItineraryPage({
               {dayItems.map((item, idx) => {
                 const prev = idx > 0 ? dayItems[idx - 1] : null;
                 const needsTimeFix = timeConflicts.has(item.id);
+                const itemTz = getItemTimeZone(item, destTimeZone);
 
                 const catClass =
                   CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS['其他'];
@@ -742,11 +756,15 @@ export function ItineraryPage({
                           <div className="flex flex-wrap items-center gap-1.5 pr-14">
                             <span
                               className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs font-black tracking-wider text-white ${
-                                needsTimeFix ? 'bg-retro-red' : 'bg-brand-700'
+                                needsTimeFix
+                                  ? 'bg-retro-red'
+                                  : itemTz !== destTimeZone
+                                    ? 'bg-sky-700'
+                                    : 'bg-brand-700'
                               }`}
                             >
                               <Clock className="h-3 w-3" />
-                              {destTzOption.shortName} {item.time_slot}
+                              {getZoneShortName(itemTz)} {item.time_slot}
                             </span>
                             {needsTimeFix && (
                               <span

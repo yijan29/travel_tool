@@ -135,8 +135,12 @@ export function MapPoiPage({
 
   // 和行程頁同一個順序（含拖曳後的順序），地圖連線才會一致
   const dayItinerary = useMemo(
-    () => sortDayItems(itinerary.filter((it) => it.day_num === selectedDay)),
-    [itinerary, selectedDay]
+    () =>
+      sortDayItems(
+        itinerary.filter((it) => it.day_num === selectedDay),
+        activeTrip.timezone || 'Asia/Seoul'
+      ),
+    [itinerary, selectedDay, activeTrip.timezone]
   );
 
   const dayDate = dateByDay.get(selectedDay) ?? '';

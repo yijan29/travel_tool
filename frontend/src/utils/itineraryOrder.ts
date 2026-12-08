@@ -1,33 +1,49 @@
 import type { ItineraryItem } from '../types/travel';
+import { getItemTimeZone, slotToUtcMs } from './timezone';
 
-const byTime = (a: ItineraryItem, b: ItineraryItem) => a.time_slot.localeCompare(b.time_slot);
+/**
+ * 行程實際發生的時刻（UTC 毫秒），用來比先後。
+ * 每站可能用不同時區（例如台灣出發的航班），所以不能直接比 time_slot 字串。
+ * 沒有日期的舊資料用同一個假日期，至少同時區的時間還能正確比較。
+ */
+function instantOf(item: ItineraryItem, destTimeZone: string): number {
+  const ms = slotToUtcMs(
+    item.date || '2000-01-01',
+    item.time_slot,
+    getItemTimeZone(item, destTimeZone)
+  );
+  return ms ?? Number.MAX_SAFE_INTEGER;
+}
 
 /**
  * 一天內行程的顯示順序。
  * 拖曳過的行程有 sort_order，照它排；新加入、還沒排過的行程（沒有 sort_order）
- * 依時間插到第一個比它晚的行程前面。
+ * 依實際時刻插到第一個比它晚的行程前面。
  */
-export function sortDayItems(items: ItineraryItem[]): ItineraryItem[] {
+export function sortDayItems(items: ItineraryItem[], destTimeZone: string): ItineraryItem[] {
+  const at = (it: ItineraryItem) => instantOf(it, destTimeZone);
   const hasOrder = (it: ItineraryItem) => it.sort_order !== null && it.sort_order !== undefined;
   const result = items
     .filter(hasOrder)
-    .sort((a, b) => (a.sort_order as number) - (b.sort_order as number) || byTime(a, b));
+    .sort((a, b) => (a.sort_order as number) - (b.sort_order as number) || at(a) - at(b));
   items
     .filter((it) => !hasOrder(it))
-    .sort(byTime)
+    .sort((a, b) => at(a) - at(b))
     .forEach((it) => {
-      const idx = result.findIndex((r) => r.time_slot > it.time_slot);
+      const idx = result.findIndex((r) => at(r) > at(it));
       if (idx === -1) result.push(it);
       else result.splice(idx, 0, it);
     });
   return result;
 }
 
-/** 時間比上一站還早的行程：拖曳後順序和時間對不上，需要使用者改時間 */
-export function findTimeConflicts(ordered: ItineraryItem[]): Set<string> {
+/** 實際時刻比上一站還早的行程：拖曳後順序和時間對不上，需要使用者改時間 */
+export function findTimeConflicts(ordered: ItineraryItem[], destTimeZone: string): Set<string> {
   const ids = new Set<string>();
   for (let i = 1; i < ordered.length; i++) {
-    if (ordered[i].time_slot < ordered[i - 1].time_slot) ids.add(ordered[i].id);
+    if (instantOf(ordered[i], destTimeZone) < instantOf(ordered[i - 1], destTimeZone)) {
+      ids.add(ordered[i].id);
+    }
   }
   return ids;
 }

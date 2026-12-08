@@ -47,6 +47,8 @@ export interface ItineraryItem {
   sort_order?: number | null;
   /** 從上一站移動到這裡要花的分鐘數，由使用者自填；沒填為 null */
   travel_min?: number | null;
+  /** time_slot 用的時區（例如台灣出發的航班填 'Asia/Taipei'）；空白代表旅程目的地時區 */
+  time_zone?: string;
 }
 
 export interface AccommodationItem {

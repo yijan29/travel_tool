@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { ItineraryItem, ItineraryStatus } from '../types/travel';
 import { buildGoogleMapsSearchUrl } from '../utils/geo';
-import { convertLocalSlotToTaiwan, getTimeZoneOption } from '../utils/timezone';
+import {
+  convertSlotBetweenZones,
+  getZoneShortName,
+  HOME_TIMEZONE,
+} from '../utils/timezone';
 import { getDayNumForDate } from '../utils/tripDays';
 
 interface ItineraryModalProps {
@@ -37,6 +41,10 @@ export function ItineraryModal({
   const dayNum = dateDrivesDay ? derivedDayNum : manualDayNum;
   const dateInvalid = dateDrivesDay && derivedDayNum === null;
   const [timeSlot, setTimeSlot] = useState(initialItem?.time_slot ?? '10:00');
+  // 這個時間是哪個時區：目的地（預設）或台灣（例如從台灣機場出發的航班）
+  const [timeZone, setTimeZone] = useState(initialItem?.time_zone || destTimeZone);
+  const canPickZone = destTimeZone !== HOME_TIMEZONE;
+  const otherZone = timeZone === HOME_TIMEZONE ? destTimeZone : HOME_TIMEZONE;
   const [durationMin, setDurationMin] = useState(initialItem?.duration_min ?? 60);
   const [title, setTitle] = useState(initialItem?.title ?? '');
   const [category, setCategory] = useState(initialItem?.category ?? '景點');
@@ -88,6 +96,8 @@ export function ItineraryModal({
       // 換到別天就不沿用舊那天的排序與移動時間，讓它依時間插入新的那天
       sort_order: movedToOtherDay ? null : (initialItem?.sort_order ?? null),
       travel_min: movedToOtherDay ? null : (initialItem?.travel_min ?? null),
+      // 目的地時區存空白（跟著旅程時區走），只有選台灣時才記下來
+      time_zone: timeZone === destTimeZone ? '' : timeZone,
     };
 
     try {
@@ -180,19 +190,47 @@ export function ItineraryModal({
             </div>
             <div>
               <label className="mb-1 block font-medium text-ink-700">
-                當地時間（{getTimeZoneOption(destTimeZone).shortName}）
+                時間
               </label>
+              {canPickZone && (
+                <div
+                  role="radiogroup"
+                  aria-label="時間用哪個時區"
+                  className="mb-1.5 inline-flex rounded-lg border border-ink-200 bg-ink-50 p-0.5 text-[11px] font-bold"
+                >
+                  {[destTimeZone, HOME_TIMEZONE].map((tz) => (
+                    <button
+                      key={tz}
+                      type="button"
+                      role="radio"
+                      aria-checked={timeZone === tz}
+                      onClick={() => setTimeZone(tz)}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        timeZone === tz
+                          ? tz === HOME_TIMEZONE
+                            ? 'bg-sky-700 text-white'
+                            : 'bg-brand-700 text-white'
+                          : 'text-ink-600'
+                      }`}
+                    >
+                      {getZoneShortName(tz)}
+                    </button>
+                  ))}
+                </div>
+              )}
               <input
                 type="time"
                 value={timeSlot}
                 onChange={(e) => setTimeSlot(e.target.value)}
+                aria-label={`${getZoneShortName(timeZone)}時間`}
                 className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               />
               {(() => {
-                const preview = convertLocalSlotToTaiwan(date, timeSlot, destTimeZone);
-                return preview ? (
+                // 換算成另一邊的時間，方便對照（例如填台灣起飛時間，看韓國是幾點）
+                const preview = convertSlotBetweenZones(date, timeSlot, timeZone, otherZone);
+                return preview && !preview.isSameTimeZone ? (
                   <p className="mt-1 font-mono text-[11px] font-semibold text-sky-700">
-                    台灣 {preview.taiwanDisplay}
+                    = {getZoneShortName(otherZone)} {preview.taiwanDisplay}
                   </p>
                 ) : null;
               })()}

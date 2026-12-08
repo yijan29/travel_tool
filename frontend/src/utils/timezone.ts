@@ -45,6 +45,19 @@ export function getTimeZoneOption(tzId: string): TimeZoneOption {
   );
 }
 
+/** 時區的簡稱：台灣時間叫「台灣」，其他用目的地簡稱（韓國、日本…） */
+export function getZoneShortName(tzId: string): string {
+  return tzId === HOME_TIMEZONE ? '台灣' : getTimeZoneOption(tzId).shortName;
+}
+
+/** 行程項目用的時區：有指定（例如台灣出發的航班）就用它，否則用旅程目的地時區 */
+export function getItemTimeZone(
+  item: { time_zone?: string | null },
+  destTimeZone: string
+): string {
+  return item.time_zone || destTimeZone;
+}
+
 interface WallParts {
   year: number;
   month: number;
@@ -94,15 +107,15 @@ export interface DualTimeResult {
   isSameTimeZone: boolean;
 }
 
-/**
- * Convert a trip item's local date + time_slot (in destTimeZone) into Taiwan time (Asia/Taipei).
- * Automatically handles Daylight Saving Time and midnight day rollovers.
- */
-export function convertLocalSlotToTaiwan(
-  dateStr: string,
-  timeSlot: string,
-  destTimeZone: string
-): DualTimeResult | null {
+interface ParsedSlot {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+function parseSlot(dateStr: string, timeSlot: string): ParsedSlot | null {
   const timeMatch = /^(\d{1,2}):(\d{2})/.exec(timeSlot.trim());
   if (!timeMatch) return null;
 
@@ -112,20 +125,59 @@ export function convertLocalSlotToTaiwan(
 
   const dateMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(dateStr.trim());
   const now = new Date();
-  const year = dateMatch ? Number(dateMatch[1]) : now.getUTCFullYear();
-  const month = dateMatch ? Number(dateMatch[2]) : now.getUTCMonth() + 1;
-  const day = dateMatch ? Number(dateMatch[3]) : now.getUTCDate();
+  return {
+    year: dateMatch ? Number(dateMatch[1]) : now.getUTCFullYear(),
+    month: dateMatch ? Number(dateMatch[2]) : now.getUTCMonth() + 1,
+    day: dateMatch ? Number(dateMatch[3]) : now.getUTCDate(),
+    hour,
+    minute,
+  };
+}
+
+function wallToUtcMs(slot: ParsedSlot, timeZone: string): number {
+  const utcGuess = Date.UTC(slot.year, slot.month - 1, slot.day, slot.hour, slot.minute);
+  const offset1 = getTimeZoneOffsetMs(utcGuess, timeZone);
+  // Second pass refines exact DST transition boundaries
+  const offset2 = getTimeZoneOffsetMs(utcGuess - offset1, timeZone);
+  return utcGuess - offset2;
+}
+
+/** 某時區的「日期 + 時間」實際是哪個瞬間（UTC 毫秒）；時間格式不對回傳 null */
+export function slotToUtcMs(dateStr: string, timeSlot: string, timeZone: string): number | null {
+  const slot = parseSlot(dateStr, timeSlot);
+  return slot ? wallToUtcMs(slot, timeZone) : null;
+}
+
+/**
+ * Convert a trip item's local date + time_slot (in destTimeZone) into Taiwan time (Asia/Taipei).
+ * Automatically handles Daylight Saving Time and midnight day rollovers.
+ */
+export function convertLocalSlotToTaiwan(
+  dateStr: string,
+  timeSlot: string,
+  destTimeZone: string
+): DualTimeResult | null {
+  return convertSlotBetweenZones(dateStr, timeSlot, destTimeZone, HOME_TIMEZONE);
+}
+
+/**
+ * 把 fromZone 的「日期 + 時間」換成 toZone 的時間（跨日時加上 ±N日）。
+ * 回傳欄位沿用 DualTimeResult：taiwanTime / taiwanDisplay 指的是 toZone 的時間。
+ */
+export function convertSlotBetweenZones(
+  dateStr: string,
+  timeSlot: string,
+  fromZone: string,
+  toZone: string
+): DualTimeResult | null {
+  const slot = parseSlot(dateStr, timeSlot);
+  if (!slot) return null;
+  const { year, month, day, hour, minute } = slot;
 
   const localTime = `${pad2(hour)}:${pad2(minute)}`;
+  const exactUtc = wallToUtcMs(slot, fromZone);
 
-  const utcGuess = Date.UTC(year, month - 1, day, hour, minute);
-  const offset1 = getTimeZoneOffsetMs(utcGuess, destTimeZone);
-  const exactUtc1 = utcGuess - offset1;
-  // Second pass refines exact DST transition boundaries
-  const offset2 = getTimeZoneOffsetMs(exactUtc1, destTimeZone);
-  const exactUtc = utcGuess - offset2;
-
-  const twParts = getWallPartsInTimeZone(new Date(exactUtc), HOME_TIMEZONE);
+  const twParts = getWallPartsInTimeZone(new Date(exactUtc), toZone);
   const taiwanTime = `${pad2(twParts.hour)}:${pad2(twParts.minute)}`;
 
   const localDayUtc = Date.UTC(year, month - 1, day);
