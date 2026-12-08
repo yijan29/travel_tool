@@ -3,11 +3,14 @@ import { X } from 'lucide-react';
 import type { ItineraryItem, ItineraryStatus } from '../types/travel';
 import { buildGoogleMapsSearchUrl } from '../utils/geo';
 import { convertLocalSlotToTaiwan, getTimeZoneOption } from '../utils/timezone';
+import { getDayNumForDate } from '../utils/tripDays';
 
 interface ItineraryModalProps {
   initialItem?: ItineraryItem | null;
   defaultDay: number;
   defaultDate: string;
+  /** 旅程出發日；有的話「第幾天」由日期自動算出，不用另外填 */
+  tripStartDate: string;
   destTimeZone: string;
   onClose: () => void;
   onSave: (
@@ -21,12 +24,18 @@ export function ItineraryModal({
   initialItem,
   defaultDay,
   defaultDate,
+  tripStartDate,
   destTimeZone,
   onClose,
   onSave,
 }: ItineraryModalProps) {
-  const [dayNum, setDayNum] = useState(initialItem?.day_num ?? defaultDay);
-  const [date, setDate] = useState(initialItem?.date ?? defaultDate);
+  const [manualDayNum, setManualDayNum] = useState(initialItem?.day_num ?? defaultDay);
+  const [date, setDate] = useState(initialItem?.date || defaultDate);
+  // 旅程有出發日 → 第幾天跟著日期走；沒有出發日才讓使用者自己填
+  const dateDrivesDay = Boolean(getDayNumForDate(tripStartDate, tripStartDate));
+  const derivedDayNum = getDayNumForDate(tripStartDate, date);
+  const dayNum = dateDrivesDay ? derivedDayNum : manualDayNum;
+  const dateInvalid = dateDrivesDay && derivedDayNum === null;
   const [timeSlot, setTimeSlot] = useState(initialItem?.time_slot ?? '10:00');
   const [durationMin, setDurationMin] = useState(initialItem?.duration_min ?? 60);
   const [title, setTitle] = useState(initialItem?.title ?? '');
@@ -50,7 +59,7 @@ export function ItineraryModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || dateInvalid) return;
 
     setSubmitting(true);
     const lat = latStr.trim() ? Number(latStr) : null;
@@ -58,8 +67,11 @@ export function ItineraryModal({
     const safeLat = lat !== null && Number.isFinite(lat) ? lat : null;
     const safeLng = lng !== null && Number.isFinite(lng) ? lng : null;
 
+    const finalDayNum = Number(dayNum) || 1;
+    const movedToOtherDay = initialItem ? initialItem.day_num !== finalDayNum : false;
+
     const payload: Omit<ItineraryItem, 'id' | 'trip_id'> = {
-      day_num: Number(dayNum) || 1,
+      day_num: finalDayNum,
       date: date.trim(),
       time_slot: timeSlot || '09:00',
       duration_min: Number(durationMin) || 60,
@@ -73,6 +85,9 @@ export function ItineraryModal({
         initialItem?.maps_url ||
         buildGoogleMapsSearchUrl(title.trim(), safeLat, safeLng),
       status,
+      // 換到別天就不沿用舊那天的排序與移動時間，讓它依時間插入新的那天
+      sort_order: movedToOtherDay ? null : (initialItem?.sort_order ?? null),
+      travel_min: movedToOtherDay ? null : (initialItem?.travel_min ?? null),
     };
 
     try {
@@ -123,25 +138,45 @@ export function ItineraryModal({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className={`grid gap-2.5 ${dateDrivesDay ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            {!dateDrivesDay && (
+              <div>
+                <label className="mb-1 block font-medium text-ink-700">第幾天</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={manualDayNum}
+                  onChange={(e) => setManualDayNum(Number(e.target.value))}
+                  className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
+                />
+              </div>
+            )}
             <div>
-              <label className="mb-1 block font-medium text-ink-700">第幾天</label>
-              <input
-                type="number"
-                min={1}
-                value={dayNum}
-                onChange={(e) => setDayNum(Number(e.target.value))}
-                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-ink-700">日期</label>
+              <label className="mb-1 flex items-center justify-between font-medium text-ink-700">
+                日期
+                {dateDrivesDay && derivedDayNum !== null && (
+                  <span className="rounded bg-brand-700 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                    Day {derivedDayNum}
+                  </span>
+                )}
+              </label>
               <input
                 type="date"
+                required={dateDrivesDay}
+                min={dateDrivesDay ? tripStartDate : undefined}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
+                className={`w-full rounded-xl border px-2.5 py-2 focus:outline-none ${
+                  dateInvalid
+                    ? 'border-retro-red focus:border-retro-red'
+                    : 'border-ink-200 focus:border-brand-600'
+                }`}
               />
+              {dateInvalid && (
+                <p className="mt-1 text-[11px] font-semibold text-retro-red">
+                  請選 {tripStartDate} 之後的日期
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block font-medium text-ink-700">
@@ -269,7 +304,7 @@ export function ItineraryModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || dateInvalid}
               className="flex-1 rounded-xl bg-brand-700 py-2.5 font-semibold text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
             >
               {submitting ? '儲存中...' : '儲存行程'}

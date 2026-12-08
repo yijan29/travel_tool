@@ -43,6 +43,10 @@ export interface ItineraryItem {
   lng: number | null;
   maps_url: string;
   status: ItineraryStatus;
+  /** 當天的手動排序（拖曳後寫入 1..n）；沒有值的行程依時間插入 */
+  sort_order?: number | null;
+  /** 從上一站移動到這裡要花的分鐘數，由使用者自填；沒填為 null */
+  travel_min?: number | null;
 }
 
 export interface AccommodationItem {

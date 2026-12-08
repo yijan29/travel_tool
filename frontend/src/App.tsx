@@ -82,6 +82,7 @@ export function App() {
     syncFromCloud,
     createItinerary,
     updateItinerary,
+    updateItineraryBatch,
     deleteItinerary,
     createAccommodation,
     updateAccommodation,
@@ -343,6 +344,7 @@ export function App() {
             onDeletePhoto={deletePhoto}
             onCreate={createItinerary}
             onUpdate={updateItinerary}
+            onReorder={updateItineraryBatch}
             onDelete={deleteItinerary}
           />
         )}

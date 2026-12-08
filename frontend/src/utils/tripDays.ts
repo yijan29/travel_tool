@@ -9,6 +9,14 @@ function parseIsoDateUtc(value: string | undefined): number | null {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
+/** 某個日期是旅程的第幾天（出發日 = Day 1）；日期或出發日無效、或早於出發日時回傳 null */
+export function getDayNumForDate(startDate: string, date: string): number | null {
+  const start = parseIsoDateUtc(startDate);
+  const target = parseIsoDateUtc(date);
+  if (start === null || target === null || target < start) return null;
+  return Math.round((target - start) / DAY_MS) + 1;
+}
+
 /** 旅程總天數（含首尾）；起訖日缺漏或顛倒時回傳 0 */
 export function getTripDayCount(trip: TripItem): number {
   const start = parseIsoDateUtc(trip.start_date);

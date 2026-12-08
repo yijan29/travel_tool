@@ -1,5 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -10,6 +28,7 @@ import {
   Edit3,
   ExternalLink,
   Globe2,
+  GripVertical,
   Image as ImageIcon,
   Loader2,
   Navigation,
@@ -31,12 +50,14 @@ import type {
 import { getPhotoDisplayUrl } from '../utils/photoUrl';
 import {
   buildGoogleMapsDirectionsUrl,
-  calculateDistanceKm,
-  formatDistance,
-  formatTravelEstimate,
   resolveFriendlyPlaceUrl,
   resolveReadablePlaceName,
 } from '../utils/geo';
+import {
+  buildReorderChanges,
+  findTimeConflicts,
+  sortDayItems,
+} from '../utils/itineraryOrder';
 import {
   convertLocalSlotToTaiwan,
   DESTINATION_TIMEZONES,
@@ -59,7 +80,107 @@ interface ItineraryPageProps {
   onDeletePhoto: (photo: DrivePhoto) => Promise<void>;
   onCreate: (item: Omit<ItineraryItem, 'id' | 'trip_id'>) => Promise<void>;
   onUpdate: (item: ItineraryItem) => Promise<void>;
+  onReorder: (changed: ItineraryItem[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+}
+
+type DragHandleProps = Pick<
+  ReturnType<typeof useSortable>,
+  'attributes' | 'listeners' | 'setActivatorNodeRef'
+>;
+
+/** 可拖曳的一列；只有把手（handle）能拖，卡片其他地方照常捲動與點擊 */
+function SortableRow({
+  id,
+  children,
+}: {
+  id: string;
+  children: (handle: DragHandleProps) => ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        position: 'relative',
+        zIndex: isDragging ? 20 : undefined,
+        opacity: isDragging ? 0.85 : undefined,
+      }}
+    >
+      {children({ attributes, listeners, setActivatorNodeRef })}
+    </div>
+  );
+}
+
+/** 兩站之間的移動時間：使用者自己填，點一下就能改，清空代表未填 */
+function TravelTimeLeg({
+  minutes,
+  onSave,
+}: {
+  minutes: number | null;
+  onSave: (value: number | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    const parsed = trimmed === '' ? null : Math.round(Number(trimmed));
+    const next = parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    if (trimmed !== '' && next === null) return; // 打錯字就當沒改
+    if (next !== minutes) onSave(next);
+  };
+
+  return (
+    <div className="flex items-center gap-2 pl-5 text-[11px] font-medium text-ink-500">
+      <span className="h-5 w-0.5 bg-ink-200" />
+      {editing ? (
+        <span className="inline-flex items-center gap-1">
+          移動
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commit();
+              if (e.key === 'Escape') setEditing(false);
+            }}
+            aria-label="移動時間（分鐘）"
+            className="w-16 rounded-md border border-ink-300 bg-white px-1.5 py-0.5 text-[16px] sm:text-xs"
+          />
+          分
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(minutes === null ? '' : String(minutes));
+            setEditing(true);
+          }}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-ink-100 hover:text-ink-800"
+        >
+          <TrainFront className="h-3.5 w-3.5" />
+          {minutes === null ? '＋ 填移動時間' : `移動 ${minutes} 分`}
+          {minutes !== null && <Edit3 className="h-3 w-3 text-ink-400" />}
+        </button>
+      )}
+    </div>
+  );
 }
 
 // 郵戳標籤的墨水色（復古配色，只用文字色，框線跟著文字色）
@@ -95,6 +216,7 @@ export function ItineraryPage({
   onDeletePhoto,
   onCreate,
   onUpdate,
+  onReorder,
   onDelete,
 }: ItineraryPageProps) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -143,11 +265,27 @@ export function ItineraryPage({
     [activeTrip, items, dayList]
   );
 
-  const dayItems = useMemo(() => {
-    return items
-      .filter((it) => it.day_num === selectedDay)
-      .sort((a, b) => a.time_slot.localeCompare(b.time_slot));
-  }, [items, selectedDay]);
+  const dayItems = useMemo(
+    () => sortDayItems(items.filter((it) => it.day_num === selectedDay)),
+    [items, selectedDay]
+  );
+
+  const timeConflicts = useMemo(() => findTimeConflicts(dayItems), [dayItems]);
+
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = dayItems.findIndex((it) => it.id === active.id);
+    const to = dayItems.findIndex((it) => it.id === over.id);
+    if (from === -1 || to === -1) return;
+    const reordered = arrayMove(dayItems, from, to);
+    void onReorder(buildReorderChanges(dayItems, reordered));
+  };
 
   const completedCount = dayItems.filter((it) => it.status === 'done').length;
 
@@ -178,6 +316,10 @@ export function ItineraryPage({
       await onUpdate(payload);
     } else {
       await onCreate(payload);
+    }
+    // 選了別天的日期，存好就直接跳到那一天
+    if (payload.day_num !== selectedDay) {
+      onSelectDay(payload.day_num);
     }
   };
 
@@ -262,11 +404,8 @@ export function ItineraryPage({
       {viewMode === 'week' ? (
         <div className="space-y-3">
           {dayList.map((day) => {
-            const list = items
-              .filter((it) => it.day_num === day)
-              .sort((a, b) => a.time_slot.localeCompare(b.time_slot));
+            const list = sortDayItems(items.filter((it) => it.day_num === day));
             const dateStr = dateByDay.get(day);
-            const done = list.filter((it) => it.status === 'done').length;
             return (
               <div
                 key={day}
@@ -276,20 +415,15 @@ export function ItineraryPage({
                 }}
                 className="cursor-pointer rounded-2xl border border-ink-200 bg-white p-4 shadow-xs transition hover:border-brand-300"
               >
-                <div className="mb-2 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-ink-900">
-                      Day {day}
-                      {dateStr && (
-                        <span className="ml-2 text-xs font-medium text-ink-500">
-                          {dateStr}
-                        </span>
-                      )}
-                    </h3>
-                  </div>
-                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
-                    {done}/{list.length} 完成
-                  </span>
+                <div className="mb-2">
+                  <h3 className="text-base font-bold text-ink-900">
+                    Day {day}
+                    {dateStr && (
+                      <span className="ml-2 text-xs font-medium text-ink-500">
+                        {dateStr}
+                      </span>
+                    )}
+                  </h3>
                 </div>
                 {list.length === 0 ? (
                   <p className="text-xs text-ink-400">尚未安排行程，點擊進入規劃</p>
@@ -505,17 +639,19 @@ export function ItineraryPage({
               </button>
             </div>
           ) : (
+            <DndContext
+              sensors={dragSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+            <SortableContext
+              items={dayItems.map((it) => it.id)}
+              strategy={verticalListSortingStrategy}
+            >
             <div className="space-y-3">
               {dayItems.map((item, idx) => {
                 const prev = idx > 0 ? dayItems[idx - 1] : null;
-                const legKm =
-                  prev &&
-                  prev.lat !== null &&
-                  prev.lng !== null &&
-                  item.lat !== null &&
-                  item.lng !== null
-                    ? calculateDistanceKm(prev.lat, prev.lng, item.lat, item.lng)
-                    : null;
+                const needsTimeFix = timeConflicts.has(item.id);
 
                 const catClass =
                   CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS['其他'];
@@ -569,14 +705,14 @@ export function ItineraryPage({
                 );
 
                 return (
-                  <div key={item.id} className="space-y-2">
-                    {legKm !== null && (
-                      <div className="flex items-center gap-2 pl-5 text-[11px] font-medium text-ink-400">
-                        <span className="h-4 w-0.5 bg-ink-200" />
-                        <span>
-                          距上一站直線 {formatDistance(legKm)}（{formatTravelEstimate(legKm)}）
-                        </span>
-                      </div>
+                  <SortableRow key={item.id} id={item.id}>
+                  {(handle) => (
+                  <div className="space-y-2">
+                    {prev && (
+                      <TravelTimeLeg
+                        minutes={item.travel_min ?? null}
+                        onSave={(value) => void onUpdate({ ...item, travel_min: value })}
+                      />
                     )}
 
                     <article
@@ -589,20 +725,35 @@ export function ItineraryPage({
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleStatus(item)}
-                          title="切換狀態（待前往 → 已完成 → 已略過）"
-                          className="mt-0.5 shrink-0 text-ink-400 hover:text-brand-700"
-                        >
-                          {item.status === 'done' ? (
-                            <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-                          ) : item.status === 'skipped' ? (
-                            <SkipForward className="h-6 w-6 text-ink-400" />
-                          ) : (
-                            <Circle className="h-6 w-6 text-brand-600" />
+                        <div className="flex shrink-0 flex-col items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleCycleStatus(item)}
+                            title="切換狀態（待前往 → 已完成 → 已略過）"
+                            className="mt-0.5 text-ink-400 hover:text-brand-700"
+                          >
+                            {item.status === 'done' ? (
+                              <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                            ) : item.status === 'skipped' ? (
+                              <SkipForward className="h-6 w-6 text-ink-400" />
+                            ) : (
+                              <Circle className="h-6 w-6 text-brand-600" />
+                            )}
+                          </button>
+                          {dayItems.length > 1 && (
+                            <button
+                              type="button"
+                              ref={handle.setActivatorNodeRef}
+                              {...handle.attributes}
+                              {...handle.listeners}
+                              title="按住拖曳調整順序"
+                              aria-label={`拖曳調整「${item.title}」的順序`}
+                              className="cursor-grab touch-none rounded-md p-0.5 text-ink-300 hover:bg-ink-100 hover:text-ink-600 active:cursor-grabbing"
+                            >
+                              <GripVertical className="h-5 w-5" />
+                            </button>
                           )}
-                        </button>
+                        </div>
 
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -610,6 +761,15 @@ export function ItineraryPage({
                               <Clock className="h-3 w-3" />
                               {destTzOption.shortName} {item.time_slot}
                             </span>
+                            {needsTimeFix && (
+                              <span
+                                title={`這站排在 ${prev?.time_slot ?? ''} 之後，時間卻比較早`}
+                                className="inline-flex items-center gap-0.5 rounded-md border border-retro-red/40 bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-retro-red"
+                              >
+                                <AlertTriangle className="h-3 w-3" />
+                                時間需調整
+                              </span>
+                            )}
                             {dualTime && (
                               <span className="inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-800">
                                 台灣 {dualTime.taiwanDisplay}
@@ -764,9 +924,13 @@ export function ItineraryPage({
                       </div>
                     </article>
                   </div>
+                  )}
+                  </SortableRow>
                 );
               })}
             </div>
+            </SortableContext>
+            </DndContext>
           )}
         </>
       )}
@@ -776,6 +940,7 @@ export function ItineraryPage({
           initialItem={editingItem}
           defaultDay={selectedDay}
           defaultDate={dateByDay.get(selectedDay) ?? ''}
+          tripStartDate={activeTrip.start_date}
           destTimeZone={destTimeZone}
           onClose={() => setModalOpen(false)}
           onSave={handleSave}

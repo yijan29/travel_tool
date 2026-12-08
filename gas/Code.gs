@@ -443,6 +443,7 @@ function readSheetAsObjects_(sheetName) {
 // 後來新增的欄位：舊版試算表沒有這些表頭時，寫入前自動補在最右邊
 const OPTIONAL_COLUMNS = {
   Trips: ['members', 'share_key'],
+  Itinerary: ['sort_order', 'travel_min'],
   Expenses: ['paid_by', 'split_with'],
   Checklist: ['packed_by'],
   Notes: ['owner'],

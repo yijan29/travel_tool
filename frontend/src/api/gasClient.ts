@@ -93,6 +93,8 @@ function normalizeItinerary(
     maps_url: String(item.maps_url || ''),
     status:
       item.status === 'done' || item.status === 'skipped' ? item.status : 'planned',
+    sort_order: toNumberOrNull(item.sort_order),
+    travel_min: toNumberOrNull(item.travel_min),
   }));
 }
 

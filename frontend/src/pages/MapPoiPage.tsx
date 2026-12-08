@@ -26,6 +26,7 @@ import {
   resolveFriendlyPlaceUrl,
 } from '../utils/geo';
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
+import { sortDayItems } from '../utils/itineraryOrder';
 
 interface MapPoiPageProps {
   activeTrip: TripItem;
@@ -132,11 +133,11 @@ export function MapPoiPage({
     [activeTrip, itinerary, dayList]
   );
 
-  const dayItinerary = useMemo(() => {
-    return itinerary
-      .filter((it) => it.day_num === selectedDay)
-      .sort((a, b) => a.time_slot.localeCompare(b.time_slot));
-  }, [itinerary, selectedDay]);
+  // 和行程頁同一個順序（含拖曳後的順序），地圖連線才會一致
+  const dayItinerary = useMemo(
+    () => sortDayItems(itinerary.filter((it) => it.day_num === selectedDay)),
+    [itinerary, selectedDay]
+  );
 
   const dayDate = dateByDay.get(selectedDay) ?? '';
 

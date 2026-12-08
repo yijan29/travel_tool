@@ -596,6 +596,22 @@ export function useTravelData() {
     [data, persist, syncMutation]
   );
 
+  /** 一次更新多筆行程（拖曳排序用）：本機只寫一次，避免連續呼叫時互相蓋掉 */
+  const updateItineraryBatch = useCallback(
+    async (changed: ItineraryItem[]) => {
+      if (changed.length === 0) return;
+      const byId = new Map(changed.map((it) => [it.id, it]));
+      persist({
+        ...data,
+        itinerary: data.itinerary.map((it) => byId.get(it.id) ?? it),
+      });
+      for (const item of changed) {
+        await syncMutation('Itinerary', 'update', { ...item });
+      }
+    },
+    [data, persist, syncMutation]
+  );
+
   const deleteItinerary = useCallback(
     async (id: string) => {
       persist({
@@ -844,6 +860,7 @@ export function useTravelData() {
     syncFromCloud,
     createItinerary,
     updateItinerary,
+    updateItineraryBatch,
     deleteItinerary,
     createAccommodation,
     updateAccommodation,
