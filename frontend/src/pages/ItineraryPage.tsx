@@ -59,7 +59,6 @@ import {
   sortDayItems,
 } from '../utils/itineraryOrder';
 import {
-  convertLocalSlotToTaiwan,
   DESTINATION_TIMEZONES,
   formatLiveDualClock,
   getOffsetSummary,
@@ -430,11 +429,6 @@ export function ItineraryPage({
                 ) : (
                   <ul className="space-y-1.5">
                     {list.map((it) => {
-                      const dual = convertLocalSlotToTaiwan(
-                        it.date || dateStr || '',
-                        it.time_slot,
-                        destTimeZone
-                      );
                       return (
                         <li
                           key={it.id}
@@ -443,11 +437,6 @@ export function ItineraryPage({
                           <span className="shrink-0 font-mono font-bold text-brand-700">
                             {it.time_slot}
                           </span>
-                          {dual && (
-                            <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700">
-                              台 {dual.taiwanDisplay}
-                            </span>
-                          )}
                           <span
                             className={`truncate ${
                               it.status === 'done'
@@ -694,12 +683,6 @@ export function ItineraryPage({
                   item.lng
                 );
 
-                const dualTime = convertLocalSlotToTaiwan(
-                  item.date || selectedDayDate,
-                  item.time_slot,
-                  destTimeZone
-                );
-
                 const linkedPhotos = dayPhotos.filter(
                   (p) => p.itineraryId && p.itineraryId === item.id
                 );
@@ -716,7 +699,7 @@ export function ItineraryPage({
                     )}
 
                     <article
-                      className={`rounded-2xl border p-4 shadow-xs transition ${
+                      className={`relative rounded-2xl border p-4 shadow-xs transition ${
                         item.status === 'done'
                           ? 'bg-ink-100'
                           : item.status === 'skipped'
@@ -724,6 +707,13 @@ export function ItineraryPage({
                             : 'bg-white'
                       }`}
                     >
+                      {/* 分類郵戳固定在卡片右上角 */}
+                      <span
+                        className={`retro-stamp absolute right-3 top-3 text-[11px] ${catClass}`}
+                      >
+                        {item.category}
+                      </span>
+
                       <div className="flex items-start gap-3">
                         <div className="flex shrink-0 flex-col items-center gap-2">
                           <button
@@ -756,30 +746,24 @@ export function ItineraryPage({
                         </div>
 
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded bg-brand-700 px-2 py-0.5 font-mono text-xs font-black tracking-wider text-white">
+                          <div className="flex flex-wrap items-center gap-1.5 pr-14">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs font-black tracking-wider text-white ${
+                                needsTimeFix ? 'bg-retro-red' : 'bg-brand-700'
+                              }`}
+                            >
                               <Clock className="h-3 w-3" />
                               {destTzOption.shortName} {item.time_slot}
                             </span>
                             {needsTimeFix && (
                               <span
                                 title={`這站排在 ${prev?.time_slot ?? ''} 之後，時間卻比較早`}
-                                className="inline-flex items-center gap-0.5 rounded-md border border-retro-red/40 bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-retro-red"
+                                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-retro-red"
                               >
                                 <AlertTriangle className="h-3 w-3" />
                                 時間需調整
                               </span>
                             )}
-                            {dualTime && (
-                              <span className="inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-800">
-                                台灣 {dualTime.taiwanDisplay}
-                              </span>
-                            )}
-                            <span
-                              className={`retro-stamp text-[11px] ${catClass}`}
-                            >
-                              {item.category}
-                            </span>
                             <span className="text-[11px] text-ink-500">
                               停留 {item.duration_min} 分
                             </span>
