@@ -5,6 +5,7 @@ import type {
   DrivePhoto,
   ExpenseItem,
   ItineraryItem,
+  NoteItem,
   PoiItem,
   SheetName,
   TravelBootstrapData,
@@ -149,6 +150,31 @@ function normalizeChecklist(
   }));
 }
 
+const NOTE_TYPES: NoteItem['type'][] = ['phrase', 'image', 'link', 'shopping'];
+
+function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): NoteItem[] {
+  return raw
+    .map((item, idx) => ({
+      id: String(item.id || `note-${idx}`),
+      trip_id: String(item.trip_id || defaultTripId),
+      type: String(item.type || '') as NoteItem['type'],
+      title: String(item.title || ''),
+      local_text: String(item.local_text || ''),
+      pronunciation: String(item.pronunciation || ''),
+      category: String(item.category || ''),
+      url: String(item.url || ''),
+      image_url: String(item.image_url || ''),
+      note: String(item.note || ''),
+      place: String(item.place || ''),
+      price: Number(item.price) || 0,
+      currency: String(item.currency || ''),
+      is_done: toBoolean(item.is_done),
+      created_at: String(item.created_at || ''),
+      owner: String(item.owner || ''),
+    }))
+    .filter((n) => NOTE_TYPES.includes(n.type));
+}
+
 async function postToGas<
   TResponse extends { status: string; code?: string; message?: string },
 >(payload: Record<string, unknown>): Promise<TResponse> {
@@ -197,6 +223,7 @@ export async function fetchBootstrapFromGas(token: string): Promise<TravelBootst
     accommodations?: Record<string, unknown>[];
     expenses?: Record<string, unknown>[];
     checklist?: Record<string, unknown>[];
+    notes?: Record<string, unknown>[];
   }>({
     action: 'getBootstrap',
     token,
@@ -229,6 +256,7 @@ export async function fetchBootstrapFromGas(token: string): Promise<TravelBootst
     accommodations: normalizeAccommodations(json.accommodations ?? [], defaultTripId),
     expenses: normalizeExpenses(json.expenses ?? [], defaultTripId),
     checklist: normalizeChecklist(json.checklist ?? [], defaultTripId),
+    notes: normalizeNotes(json.notes ?? [], defaultTripId),
     lastSyncedAt: json.timestamp || new Date().toISOString(),
   };
 }

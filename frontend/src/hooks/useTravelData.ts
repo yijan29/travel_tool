@@ -6,6 +6,7 @@ import {
   GasForbiddenError,
   isGasConfigured,
   mutateGasSheet,
+  uploadDrivePhotoToGas,
 } from '../api/gasClient';
 import {
   DEFAULT_PACKING_TEMPLATE,
@@ -16,6 +17,7 @@ import type {
   ChecklistItem,
   ExpenseItem,
   ItineraryItem,
+  NoteItem,
   PoiItem,
   SheetName,
   TravelBootstrapData,
@@ -35,6 +37,7 @@ import {
   savePendingMutations,
   type PendingMutation,
 } from '../utils/storage';
+import { compressImageFile } from '../utils/imageCompress';
 import { joinNames, parseNames } from '../utils/split';
 import {
   buildShareToken,
@@ -83,6 +86,7 @@ const EMPTY_DATA: TravelBootstrapData = {
   accommodations: [],
   expenses: [],
   checklist: [],
+  notes: [],
 };
 
 export function useTravelData() {
@@ -164,6 +168,11 @@ export function useTravelData() {
   const activeChecklist = useMemo(
     () => data.checklist.filter((chk) => chk.trip_id === activeTrip.id),
     [activeTrip.id, data.checklist]
+  );
+
+  const activeNotes = useMemo(
+    () => (data.notes ?? []).filter((n) => n.trip_id === activeTrip.id),
+    [activeTrip.id, data.notes]
   );
 
   const showToast = useCallback((message: string) => {
@@ -550,6 +559,7 @@ export function useTravelData() {
         accommodations: data.accommodations.filter((acc) => acc.trip_id !== tripId),
         expenses: data.expenses.filter((exp) => exp.trip_id !== tripId),
         checklist: data.checklist.filter((chk) => chk.trip_id !== tripId),
+        notes: (data.notes ?? []).filter((n) => n.trip_id !== tripId),
       });
       if (remainingTrips.length > 0 && activeTripId === tripId) {
         selectTrip(remainingTrips[0].id);
@@ -739,6 +749,71 @@ export function useTravelData() {
     [data, persist, showToast, syncMutation]
   );
 
+  // --- Notes（手帳）CRUD ---
+  const createNote = useCallback(
+    async (item: Omit<NoteItem, 'id' | 'trip_id' | 'created_at'>) => {
+      const created: NoteItem = {
+        ...item,
+        id: `note-${Date.now()}`,
+        trip_id: activeTrip.id,
+        created_at: new Date().toISOString(),
+      };
+      persist({ ...data, notes: [...(data.notes ?? []), created] });
+      showToast('已加入手帳');
+      await syncMutation('Notes', 'create', { ...created });
+    },
+    [activeTrip.id, data, persist, showToast, syncMutation]
+  );
+
+  const updateNote = useCallback(
+    async (item: NoteItem) => {
+      persist({
+        ...data,
+        notes: (data.notes ?? []).map((n) => (n.id === item.id ? item : n)),
+      });
+      await syncMutation('Notes', 'update', { ...item });
+    },
+    [data, persist, syncMutation]
+  );
+
+  const deleteNote = useCallback(
+    async (id: string) => {
+      persist({ ...data, notes: (data.notes ?? []).filter((n) => n.id !== id) });
+      showToast('已從手帳移除');
+      await syncMutation('Notes', 'delete', { id });
+    },
+    [data, persist, showToast, syncMutation]
+  );
+
+  /**
+   * 手帳圖片：壓縮後上傳到 Drive 的 {tripId}/Notes 資料夾，回傳縮圖網址。
+   * 示範模式（沒接 GAS）只回傳壓縮後的本機圖片。
+   */
+  const uploadNoteImage = useCallback(
+    async (file: File): Promise<string> => {
+      const online = gasEnabled && authState === 'authenticated' && Boolean(passcode);
+      const compressed = await compressImageFile(file, online ? 1600 : 640, online ? 0.82 : 0.7);
+      if (!online || !passcode) return compressed.dataUrl;
+      try {
+        const uploaded = await uploadDrivePhotoToGas(
+          {
+            tripId: activeTrip.id,
+            dayFolder: 'Notes',
+            fileName: compressed.fileName,
+            mimeType: compressed.mimeType,
+            base64Data: compressed.base64Data,
+          },
+          passcode
+        );
+        return uploaded.thumbnailUrl;
+      } catch (err) {
+        if (err instanceof GasAuthError) handleUnauthorized(err.message);
+        throw err;
+      }
+    },
+    [activeTrip.id, authState, gasEnabled, handleUnauthorized, passcode]
+  );
+
   return {
     isSharedSession,
     trips: data.trips,
@@ -780,5 +855,10 @@ export function useTravelData() {
     toggleChecklistItem,
     toggleChecklistMember,
     deleteChecklistItem,
+    activeNotes,
+    createNote,
+    updateNote,
+    deleteNote,
+    uploadNoteImage,
   };
 }

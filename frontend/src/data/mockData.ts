@@ -1,6 +1,7 @@
 import type {
   ChecklistCategory,
   DrivePhoto,
+  NoteItem,
   TravelBootstrapData,
 } from '../types/travel';
 
@@ -38,6 +39,31 @@ export const DEFAULT_PACKING_TEMPLATE: {
 
 const BUSAN_ID = 'trip-busan-2026';
 const KYOTO_ID = 'trip-kyoto-2026';
+
+const BUSAN_NOTE_BASE = {
+  trip_id: 'trip-busan-2026',
+  local_text: '',
+  pronunciation: '',
+  category: '',
+  url: '',
+  image_url: '',
+  note: '',
+  place: '',
+  price: 0,
+  currency: '',
+  is_done: false,
+  owner: '',
+};
+
+const MOCK_NOTES: NoteItem[] = [
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-01', type: 'phrase', title: '這個多少錢？', local_text: '이거 얼마예요?', pronunciation: 'i-geo eol-ma-ye-yo', category: '購物', created_at: '2026-04-01T10:00:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-02', type: 'phrase', title: '不要辣，謝謝', local_text: '안 맵게 해 주세요', pronunciation: 'an maep-ge hae ju-se-yo', category: '餐廳', created_at: '2026-04-01T10:01:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-03', type: 'phrase', title: '請帶我去這個地址', local_text: '이 주소로 가 주세요', pronunciation: 'i ju-so-ro ga ju-se-yo', category: '交通', created_at: '2026-04-01T10:02:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-04', type: 'link', title: '甘川洞文化村散步路線', url: 'https://www.visitbusan.net/', note: '從下面坐小巴上去再走下來比較不累', owner: '小明', created_at: '2026-04-01T10:03:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-05', type: 'shopping', title: 'Round Lab 防曬乳', place: 'Olive Young 西面店', price: 22000, currency: 'KRW', owner: '小華', created_at: '2026-04-01T10:04:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-06', type: 'shopping', title: '魚板禮盒', place: '古來思 釜山站店', price: 22000, currency: 'KRW', note: '回程前一天買', owner: '小明', created_at: '2026-04-01T10:05:00+08:00' },
+  { ...BUSAN_NOTE_BASE, id: 'note-bs-07', type: 'shopping', title: '釜山海鷗 T 恤', place: '南浦洞地下街', price: 15000, currency: 'KRW', is_done: true, owner: '小明', created_at: '2026-04-01T10:06:00+08:00' },
+];
 
 export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
   lastSyncedAt: '2026-05-15T07:30:00.000Z',
@@ -379,6 +405,7 @@ export const MOCK_BOOTSTRAP_DATA: TravelBootstrapData = {
       note: '日本插座與台灣相同',
     },
   ],
+  notes: MOCK_NOTES,
 };
 
 export const MOCK_PHOTOS_BY_TRIP_DAY: Record<string, DrivePhoto[]> = {

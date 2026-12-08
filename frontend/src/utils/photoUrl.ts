@@ -16,7 +16,11 @@ export function getPhotoDisplayUrl(
   photo: DrivePhoto,
   variant: PhotoSizeVariant
 ): string {
-  const url = photo.thumbnailUrl || photo.fullUrl;
+  return sizedImageUrl(photo.thumbnailUrl || photo.fullUrl, variant);
+}
+
+/** 任何圖片網址：是 Drive 縮圖就換成指定寬度，其他網址原樣回傳 */
+export function sizedImageUrl(url: string, variant: PhotoSizeVariant): string {
   if (!url) return '';
 
   if (url.includes('drive.google.com/thumbnail')) {

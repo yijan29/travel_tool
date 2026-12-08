@@ -92,6 +92,38 @@ export interface ChecklistItem {
   packed_by?: string;
 }
 
+/** 手帳的四種內容 */
+export type NoteType = 'phrase' | 'image' | 'link' | 'shopping';
+
+export type PhraseCategory = '餐廳' | '交通' | '購物' | '住宿' | '緊急' | '其他';
+
+/**
+ * 手帳項目（試算表 Notes 表，四種內容共用欄位）
+ * - phrase：title 中文、local_text 當地語言、pronunciation 讀音、category 分類
+ * - image：image_url 圖片、title 說明
+ * - link：url 網址、title 標題、note 自己的說明、image_url 封面（選填）
+ * - shopping：title 品名、place 在哪買、price/currency 價格、image_url 圖片、is_done 已買
+ */
+export interface NoteItem {
+  id: string;
+  trip_id: string;
+  type: NoteType;
+  title: string;
+  local_text: string;
+  pronunciation: string;
+  category: string;
+  url: string;
+  image_url: string;
+  note: string;
+  place: string;
+  price: number;
+  currency: string;
+  is_done: boolean;
+  created_at: string;
+  /** 誰的手帳；空字串＝大家共用 */
+  owner: string;
+}
+
 export interface PoiItem {
   id: string;
   name: string;
@@ -127,6 +159,7 @@ export interface TravelBootstrapData {
   accommodations: AccommodationItem[];
   expenses: ExpenseItem[];
   checklist: ChecklistItem[];
+  notes: NoteItem[];
   lastSyncedAt?: string;
 }
 
@@ -135,6 +168,7 @@ export type SheetName =
   | 'Itinerary'
   | 'Accommodations'
   | 'Expenses'
-  | 'Checklist';
+  | 'Checklist'
+  | 'Notes';
 export type CrudAction = 'create' | 'update' | 'delete';
-export type TabKey = 'itinerary' | 'map' | 'stays' | 'budget' | 'packing';
+export type TabKey = 'itinerary' | 'map' | 'stays' | 'budget' | 'notebook' | 'packing';

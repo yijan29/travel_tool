@@ -29,6 +29,7 @@ import { AccommodationsPage } from './pages/AccommodationsPage';
 import { BudgetPage } from './pages/BudgetPage';
 import { ItineraryPage } from './pages/ItineraryPage';
 import { MapPoiPage } from './pages/MapPoiPage';
+import { NotebookPage } from './pages/NotebookPage';
 import { PackingAndPhotosPage } from './pages/PackingAndPhotosPage';
 import type { TabKey } from './types/travel';
 import { checkForAppUpdate } from './utils/pwaUpdate';
@@ -38,6 +39,7 @@ const TAB_TITLES: Record<TabKey, string> = {
   map: '地圖與景點探索池',
   stays: '住宿與司機大字卡',
   budget: '背包客預算記帳',
+  notebook: '會話卡、圖片、文章與購物清單',
   packing: '行前打包與每日相簿',
 };
 
@@ -91,6 +93,11 @@ export function App() {
     toggleChecklistItem,
     toggleChecklistMember,
     deleteChecklistItem,
+    activeNotes,
+    createNote,
+    updateNote,
+    deleteNote,
+    uploadNoteImage,
   } = useTravelData();
 
   const {
@@ -369,6 +376,17 @@ export function App() {
             onUpdate={updateExpense}
             onDelete={deleteExpense}
             onUpdateTrip={updateTrip}
+          />
+        )}
+
+        {activeTab === 'notebook' && (
+          <NotebookPage
+            activeTrip={activeTrip}
+            notes={activeNotes}
+            onCreate={createNote}
+            onUpdate={updateNote}
+            onDelete={deleteNote}
+            onUploadImage={uploadNoteImage}
           />
         )}
 

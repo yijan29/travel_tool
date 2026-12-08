@@ -26,6 +26,7 @@ const SHEET_NAMES = {
   ACCOMMODATIONS: 'Accommodations',
   EXPENSES: 'Expenses',
   CHECKLIST: 'Checklist',
+  NOTES: 'Notes',
   POI_POOL: 'POI_Pool',
 };
 
@@ -34,7 +35,45 @@ const CHILD_SHEETS = [
   SHEET_NAMES.ACCOMMODATIONS,
   SHEET_NAMES.EXPENSES,
   SHEET_NAMES.CHECKLIST,
+  SHEET_NAMES.NOTES,
 ];
+
+// 手帳（會話卡 / 圖片 / 文章連結 / 想買的）共用一張表，用 type 區分
+const NOTES_HEADERS = [
+  'id',
+  'trip_id',
+  'type',
+  'title',
+  'local_text',
+  'pronunciation',
+  'category',
+  'url',
+  'image_url',
+  'note',
+  'place',
+  'price',
+  'currency',
+  'is_done',
+  'created_at',
+  'owner',
+];
+
+// 後來才加的工作表：舊版試算表沒有時，第一次寫入自動建立並補上表頭
+const AUTO_CREATE_SHEETS = {
+  Notes: NOTES_HEADERS,
+};
+
+function getWritableSheet_(sheetName) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet && AUTO_CREATE_SHEETS[sheetName]) {
+    const headers = AUTO_CREATE_SHEETS[sheetName];
+    sheet = ss.insertSheet(sheetName);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+  if (!sheet) throw new Error('找不到工作表: ' + sheetName);
+  return sheet;
+}
 
 // ==========================================
 // 0. 通行碼驗證 (Fail-Closed 安全機制)
@@ -346,6 +385,7 @@ function buildBootstrapPayload_(auth) {
     accommodations: readSheetAsObjects_(SHEET_NAMES.ACCOMMODATIONS),
     expenses: readSheetAsObjects_(SHEET_NAMES.EXPENSES),
     checklist: readSheetAsObjects_(SHEET_NAMES.CHECKLIST),
+    notes: readSheetAsObjects_(SHEET_NAMES.NOTES),
   };
 
   if (auth.role === 'shared') {
@@ -361,6 +401,7 @@ function buildBootstrapPayload_(auth) {
     payload.accommodations = onlyTrip(payload.accommodations);
     payload.expenses = onlyTrip(payload.expenses);
     payload.checklist = onlyTrip(payload.checklist);
+    payload.notes = onlyTrip(payload.notes);
   }
 
   return payload;
@@ -404,6 +445,7 @@ const OPTIONAL_COLUMNS = {
   Trips: ['members', 'share_key'],
   Expenses: ['paid_by', 'split_with'],
   Checklist: ['packed_by'],
+  Notes: ['owner'],
 };
 
 function ensureOptionalColumns_(sheet, sheetName, data) {
@@ -417,9 +459,7 @@ function ensureOptionalColumns_(sheet, sheetName, data) {
 }
 
 function createRow_(sheetName, data) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(sheetName);
-  if (!sheet) throw new Error('找不到工作表: ' + sheetName);
+  const sheet = getWritableSheet_(sheetName);
 
   ensureOptionalColumns_(sheet, sheetName, data);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -439,9 +479,7 @@ function createRow_(sheetName, data) {
 function updateRowById_(sheetName, data) {
   if (!data.id) throw new Error('更新資料必須包含 id');
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(sheetName);
-  if (!sheet) throw new Error('找不到工作表: ' + sheetName);
+  const sheet = getWritableSheet_(sheetName);
 
   if (sheetName === SHEET_NAMES.CHECKLIST && data.packed_toggle_name !== undefined) {
     return togglePackedBy_(sheet, data);
@@ -991,6 +1029,18 @@ function seedMultiTripSheets_(overwriteExisting) {
         ['chk-bs-04', BUSAN_ID, '衣物日用', '防風外套 ＋ 好走運動鞋 ＋ 折疊購物袋', false, '甘川洞與白淺灘階梯多', ''],
         ['chk-ky-01', KYOTO_ID, '證件金錢', '護照 ＋ Visit Japan Web QR ＋ 日幣現金 ＋ ICOCA', false, '截圖備份於手機相簿', ''],
         ['chk-ky-02', KYOTO_ID, '電子3C', '日本 eSIM ＋ 行動電源 ＋ GaN 快充頭', false, '日本插座同台灣無需轉接頭', '小明'],
+      ],
+    },
+    {
+      name: SHEET_NAMES.NOTES,
+      headers: NOTES_HEADERS,
+      rows: [
+        ['note-bs-01', BUSAN_ID, 'phrase', '這個多少錢？', '이거 얼마예요?', 'i-geo eol-ma-ye-yo', '購物', '', '', '', '', '', '', false, '2026-04-01T10:00:00+08:00', ''],
+        ['note-bs-02', BUSAN_ID, 'phrase', '不要辣，謝謝', '안 맵게 해 주세요', 'an maep-ge hae ju-se-yo', '餐廳', '', '', '', '', '', '', false, '2026-04-01T10:01:00+08:00', ''],
+        ['note-bs-03', BUSAN_ID, 'phrase', '請帶我去這個地址', '이 주소로 가 주세요', 'i ju-so-ro ga ju-se-yo', '交通', '', '', '', '', '', '', false, '2026-04-01T10:02:00+08:00', ''],
+        ['note-bs-04', BUSAN_ID, 'link', '甘川洞文化村散步路線', '', '', '', 'https://www.visitbusan.net/', '', '從下面坐小巴上去再走下來比較不累', '', '', '', false, '2026-04-01T10:03:00+08:00', '小明'],
+        ['note-bs-05', BUSAN_ID, 'shopping', 'Round Lab 防曬乳', '', '', '', '', '', '', 'Olive Young 西面店', 22000, 'KRW', false, '2026-04-01T10:04:00+08:00', '小華'],
+        ['note-bs-06', BUSAN_ID, 'shopping', '魚板禮盒', '', '', '', '', '', '回程前一天買', '古來思 釜山站店', 22000, 'KRW', false, '2026-04-01T10:05:00+08:00', '小明'],
       ],
     },
     {
