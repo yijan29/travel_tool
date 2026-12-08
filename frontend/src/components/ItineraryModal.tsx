@@ -189,35 +189,35 @@ export function ItineraryModal({
               )}
             </div>
             <div>
-              <label className="mb-1 block font-medium text-ink-700">
+              <label className="mb-1 flex items-center justify-between font-medium text-ink-700">
                 時間
+                {canPickZone && (
+                  <span
+                    role="radiogroup"
+                    aria-label="時間用哪個時區"
+                    className="inline-flex rounded border border-ink-200 bg-ink-50 text-[11px] font-bold leading-none"
+                  >
+                    {[destTimeZone, HOME_TIMEZONE].map((tz) => (
+                      <button
+                        key={tz}
+                        type="button"
+                        role="radio"
+                        aria-checked={timeZone === tz}
+                        onClick={() => setTimeZone(tz)}
+                        className={`rounded px-1.5 py-1 transition ${
+                          timeZone === tz
+                            ? tz === HOME_TIMEZONE
+                              ? 'bg-sky-700 text-white'
+                              : 'bg-brand-700 text-white'
+                            : 'text-ink-600'
+                        }`}
+                      >
+                        {getZoneShortName(tz)}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </label>
-              {canPickZone && (
-                <div
-                  role="radiogroup"
-                  aria-label="時間用哪個時區"
-                  className="mb-1.5 inline-flex rounded-lg border border-ink-200 bg-ink-50 p-0.5 text-[11px] font-bold"
-                >
-                  {[destTimeZone, HOME_TIMEZONE].map((tz) => (
-                    <button
-                      key={tz}
-                      type="button"
-                      role="radio"
-                      aria-checked={timeZone === tz}
-                      onClick={() => setTimeZone(tz)}
-                      className={`rounded-md px-2 py-0.5 transition ${
-                        timeZone === tz
-                          ? tz === HOME_TIMEZONE
-                            ? 'bg-sky-700 text-white'
-                            : 'bg-brand-700 text-white'
-                          : 'text-ink-600'
-                      }`}
-                    >
-                      {getZoneShortName(tz)}
-                    </button>
-                  ))}
-                </div>
-              )}
               <input
                 type="time"
                 value={timeSlot}
