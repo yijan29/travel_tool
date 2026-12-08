@@ -39,7 +39,7 @@ export function LockScreen({
             <Compass className="h-8 w-8" />
           </div>
           <h1 className="text-xl font-black tracking-tight text-ink-900">
-            My Travel PWA
+            Travel Tool
           </h1>
           <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-800">
             <Lock className="h-3 w-3" />

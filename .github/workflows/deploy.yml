@@ -1,4 +1,4 @@
-name: Deploy Travel PWA to GitHub Pages
+name: Deploy Travel Tool to GitHub Pages
 
 on:
   push:

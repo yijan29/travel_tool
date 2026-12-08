@@ -396,7 +396,7 @@ def load_urls(file_path: str = "urls.txt") -> List[str]:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="My Travel PWA 分旅程景點萃取管線")
+    parser = argparse.ArgumentParser(description="Travel Tool 分旅程景點萃取管線")
     parser.add_argument(
         "--trip",
         required=True,

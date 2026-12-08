@@ -1,4 +1,4 @@
-# My Travel PWA 全旅程玩法與資料流程圖 (`WORKFLOW.md`)
+# Travel Tool 全旅程玩法與資料流程圖 (`WORKFLOW.md`)
 
 本文件用圖解方式說明 `my-travel-pwa` 從**行前爬蟲找靈感 → 排行程與打包 → 旅途現場實戰（離線可用）→ 旅後一鍵產出遊記**的完整玩法與系統資料流。
 
@@ -124,7 +124,7 @@ flowchart LR
     end
 
     subgraph Phone["📱 使用者手機 / 瀏覽器"]
-        PWA["🧭 My Travel PWA 介面"]
+        PWA["🧭 Travel Tool 介面"]
         Cache[("⚡ localStorage 離線快取 ＋ 待同步佇列")]
         PWA <--> Cache
     end

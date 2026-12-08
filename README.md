@@ -1,4 +1,4 @@
-# My Travel PWA (`my-travel-pwa`)
+# Travel Tool (`travel_tool`)
 
 零伺服器成本、離線優先（Offline-First）的個人自助旅行 PWA 網頁應用程式。
 

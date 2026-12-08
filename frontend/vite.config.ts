@@ -10,10 +10,15 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: [
+        'icons/icon.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/apple-touch-icon.png',
+      ],
       manifest: {
-        name: 'My Travel PWA - 自助旅行助手',
-        short_name: 'TravelPWA',
+        name: 'Travel Tool',
+        short_name: 'Travel Tool',
         description: '零伺服器成本、離線優先的個人自助旅行 PWA 行程與預算管理工具',
         theme_color: '#5b86b9',
         background_color: '#f8fafc',
