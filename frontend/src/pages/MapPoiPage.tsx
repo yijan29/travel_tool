@@ -5,6 +5,8 @@ import {
   InfoWindow,
   Map as GoogleMap,
   Pin,
+  Polyline,
+  useApiIsLoaded,
   useMap,
 } from '@vis.gl/react-google-maps';
 import {
@@ -23,6 +25,7 @@ import {
   formatDistance,
   resolveFriendlyPlaceUrl,
 } from '../utils/geo';
+import { buildDateByDay, buildDayList } from '../utils/tripDays';
 
 interface MapPoiPageProps {
   activeTrip: TripItem;
@@ -42,23 +45,65 @@ const HAS_MAPS_KEY = Boolean(
 
 const DEFAULT_CENTER = { lat: 35.1587, lng: 129.1604 };
 
-function MapAutoPan({
-  center,
-  triggerKey,
-}: {
-  center: { lat: number; lng: number };
-  triggerKey: string;
-}) {
+const ROUTE_COLOR = '#2563eb';
+
+type LatLng = { lat: number; lng: number };
+
+/** 切換旅程／天數／顯示模式時，把鏡頭移到要看的點；只有一個點就置中，多個點就全部框進畫面 */
+function MapAutoFit({ points, triggerKey }: { points: LatLng[]; triggerKey: string }) {
   const map = useMap();
   useEffect(() => {
-    if (map) {
-      map.panTo(center);
+    if (!map) return;
+    if (points.length === 0) {
+      map.panTo(DEFAULT_CENTER);
+    } else if (points.length === 1) {
+      map.panTo(points[0]);
+    } else {
+      const bounds = new google.maps.LatLngBounds();
+      points.forEach((p) => bounds.extend(p));
+      map.fitBounds(bounds, 48);
     }
-    // Only auto-pan when switching trip or day so user can freely drag/zoom the map
+    // 只在切換時自動移動，之後使用者可以自由拖曳縮放
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, triggerKey]);
   return null;
 }
+
+/** 依時間順序把當天行程點連起來，線上帶方向箭頭 */
+function DayRoute({ path }: { path: LatLng[] }) {
+  const apiLoaded = useApiIsLoaded();
+  if (!apiLoaded || path.length < 2) return null;
+  return (
+    <Polyline
+      path={path}
+      strokeColor={ROUTE_COLOR}
+      strokeOpacity={0.85}
+      strokeWeight={4}
+      geodesic
+      icons={[
+        {
+          icon: {
+            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+            scale: 3,
+            strokeColor: ROUTE_COLOR,
+            fillColor: ROUTE_COLOR,
+            fillOpacity: 1,
+          },
+          offset: '40px',
+          repeat: '90px',
+        },
+      ]}
+    />
+  );
+}
+
+type MapLayer = 'day' | 'pois' | 'all';
+
+const MAP_LAYERS: { id: MapLayer; label: string }[] = [
+  { id: 'day', label: '當天行程' },
+  { id: 'pois', label: '景點池' },
+  { id: 'all', label: '全部' },
+];
 
 type SelectedPin =
   | { type: 'itinerary'; item: ItineraryItem }
@@ -74,11 +119,18 @@ export function MapPoiPage({
 }: MapPoiPageProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>('全部');
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(null);
+  const [mapLayer, setMapLayer] = useState<MapLayer>('day');
+  const showDay = mapLayer !== 'pois';
+  const showPois = mapLayer !== 'day';
 
-  const dayList = useMemo(() => {
-    const maxDay = Math.max(3, selectedDay, ...itinerary.map((it) => it.day_num || 1));
-    return Array.from({ length: maxDay }, (_, i) => i + 1);
-  }, [itinerary, selectedDay]);
+  const dayList = useMemo(
+    () => buildDayList(activeTrip, itinerary, selectedDay),
+    [activeTrip, itinerary, selectedDay]
+  );
+  const dateByDay = useMemo(
+    () => buildDateByDay(activeTrip, itinerary, dayList),
+    [activeTrip, itinerary, dayList]
+  );
 
   const dayItinerary = useMemo(() => {
     return itinerary
@@ -86,26 +138,17 @@ export function MapPoiPage({
       .sort((a, b) => a.time_slot.localeCompare(b.time_slot));
   }, [itinerary, selectedDay]);
 
-  const dayDate = dayItinerary[0]?.date ?? '';
+  const dayDate = dateByDay.get(selectedDay) ?? '';
 
   const mappedDayItems = useMemo(
     () => dayItinerary.filter((it) => it.lat !== null && it.lng !== null),
     [dayItinerary]
   );
 
-  const mapCenter = useMemo(() => {
-    if (mappedDayItems.length > 0) {
-      return {
-        lat: mappedDayItems[0].lat as number,
-        lng: mappedDayItems[0].lng as number,
-      };
-    }
-    const firstPoi = pois.find((p) => p.lat !== null && p.lng !== null);
-    if (firstPoi) {
-      return { lat: firstPoi.lat as number, lng: firstPoi.lng as number };
-    }
-    return DEFAULT_CENTER;
-  }, [pois, mappedDayItems]);
+  const dayPath = useMemo<LatLng[]>(
+    () => mappedDayItems.map((it) => ({ lat: it.lat as number, lng: it.lng as number })),
+    [mappedDayItems]
+  );
 
   const filteredPois = useMemo(() => {
     const base =
@@ -130,6 +173,25 @@ export function MapPoiPage({
       return { poi, nearestKm };
     });
   }, [pois, categoryFilter, mappedDayItems]);
+
+  const poiPoints = useMemo<LatLng[]>(
+    () =>
+      filteredPois
+        .filter(({ poi }) => poi.lat !== null && poi.lng !== null)
+        .map(({ poi }) => ({ lat: poi.lat as number, lng: poi.lng as number })),
+    [filteredPois]
+  );
+
+  // 鏡頭要框住的點：看當天行程就框當天；當天沒有座標或只看景點池就框景點池
+  const focusPoints = useMemo<LatLng[]>(() => {
+    if (showDay && dayPath.length > 0) return dayPath;
+    return showPois ? poiPoints : [];
+  }, [showDay, showPois, dayPath, poiPoints]);
+
+  const handleChangeLayer = (layer: MapLayer) => {
+    setMapLayer(layer);
+    setSelectedPin(null);
+  };
 
   const handleQuickAdd = async (poi: PoiItem) => {
     const lastSlot = dayItinerary[dayItinerary.length - 1]?.time_slot ?? '14:00';
@@ -183,17 +245,51 @@ export function MapPoiPage({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 地圖顯示圖層：當天行程／景點池／全部 */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          role="radiogroup"
+          aria-label="地圖顯示內容"
+          className="inline-flex rounded-xl border border-ink-200 bg-white p-0.5"
+        >
+          {MAP_LAYERS.map((layer) => (
+            <button
+              key={layer.id}
+              type="button"
+              role="radio"
+              aria-checked={mapLayer === layer.id}
+              onClick={() => handleChangeLayer(layer.id)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                mapLayer === layer.id ? 'bg-brand-700 text-white' : 'text-ink-600'
+              }`}
+            >
+              {layer.label}
+            </button>
+          ))}
+        </div>
         <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-500">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
-            已排
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-            推薦
-          </span>
+          {showDay && (
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+              Day {selectedDay}
+            </span>
+          )}
+          {showPois && (
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
+              推薦
+            </span>
+          )}
         </div>
       </div>
+
+      {showDay && dayItinerary.length > 0 && mappedDayItems.length < dayItinerary.length && (
+        <p className="text-[11px] text-ink-500">
+          Day {selectedDay} 有 {dayItinerary.length - mappedDayItems.length} 個行程沒有座標，沒畫在地圖上。
+        </p>
+      )}
 
       {/* Google Maps Container */}
       <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs">
@@ -201,18 +297,20 @@ export function MapPoiPage({
           <div className="h-72 w-full sm:h-80">
             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
               <GoogleMap
-                defaultCenter={mapCenter}
+                defaultCenter={focusPoints[0] ?? DEFAULT_CENTER}
                 defaultZoom={12}
                 mapId={GOOGLE_MAPS_MAP_ID}
                 gestureHandling="greedy"
                 disableDefaultUI={false}
               >
-                <MapAutoPan
-                  center={mapCenter}
-                  triggerKey={`${activeTrip.id}-${selectedDay}`}
+                <MapAutoFit
+                  points={focusPoints}
+                  triggerKey={`${activeTrip.id}-${selectedDay}-${mapLayer}`}
                 />
 
-                {mappedDayItems.map((item, idx) => (
+                {showDay && <DayRoute path={dayPath} />}
+
+                {showDay && mappedDayItems.map((item, idx) => (
                   <AdvancedMarker
                     key={item.id}
                     position={{ lat: item.lat as number, lng: item.lng as number }}
@@ -228,7 +326,7 @@ export function MapPoiPage({
                   </AdvancedMarker>
                 ))}
 
-                {filteredPois
+                {showPois && filteredPois
                   .filter(({ poi }) => poi.lat !== null && poi.lng !== null)
                   .map(({ poi }) => (
                     <AdvancedMarker
