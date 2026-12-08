@@ -80,6 +80,14 @@ const NEXT_STATUS: Record<ItineraryStatus, ItineraryStatus> = {
 
 const MAX_STRIP_PHOTOS = 6;
 const MAX_CARD_PHOTOS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 'YYYY-MM-DD' → UTC 午夜的毫秒數；格式不對回傳 null */
+function parseIsoDateUtc(value: string | undefined): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
 
 export function ItineraryPage({
   activeTrip,
@@ -132,24 +140,38 @@ export function ItineraryPage({
     onChangeTripTimeZone(tzId);
   };
 
+  // 旅程起訖日 → 總天數；Day N 的日期一律由出發日推算
+  const tripStartMs = useMemo(() => parseIsoDateUtc(activeTrip.start_date), [activeTrip.start_date]);
+  const tripDayCount = useMemo(() => {
+    const endMs = parseIsoDateUtc(activeTrip.end_date);
+    if (tripStartMs === null || endMs === null || endMs < tripStartMs) return 0;
+    return Math.round((endMs - tripStartMs) / DAY_MS) + 1;
+  }, [tripStartMs, activeTrip.end_date]);
+
   const dayList = useMemo(() => {
     const maxDay = Math.max(
-      3,
+      tripDayCount || 3,
       selectedDay,
       ...items.map((it) => it.day_num || 1)
     );
     return Array.from({ length: maxDay }, (_, i) => i + 1);
-  }, [items, selectedDay]);
+  }, [items, selectedDay, tripDayCount]);
 
   const dateByDay = useMemo(() => {
     const map = new Map<number, string>();
+    if (tripStartMs !== null) {
+      dayList.forEach((day) => {
+        map.set(day, new Date(tripStartMs + (day - 1) * DAY_MS).toISOString().slice(0, 10));
+      });
+    }
+    // 沒有出發日時，退回用行程本身記錄的日期
     items.forEach((it) => {
       if (it.date && !map.has(it.day_num)) {
         map.set(it.day_num, it.date);
       }
     });
     return map;
-  }, [items]);
+  }, [items, dayList, tripStartMs]);
 
   const dayItems = useMemo(() => {
     return items
