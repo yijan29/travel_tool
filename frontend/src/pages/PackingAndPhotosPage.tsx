@@ -350,11 +350,11 @@ export function PackingAndPhotosPage({
                     return (
                       <li key={item.id} className="flex items-start gap-3 px-4 py-3">
                         {hasMembers ? (
-                          <span
-                            className={`mt-0.5 shrink-0 ${done ? 'text-emerald-600' : 'text-ink-400'}`}
-                            aria-hidden="true"
-                          >
-                            {done ? <CheckSquare className="h-5 w-5" /> : <Square className="h-5 w-5" />}
+                          // 不放勾選框，避免誤以為能直接勾；全員帶齊才出現綠色勾勾
+                          <span className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600">
+                            {done && (
+                              <Check className="h-5 w-5" strokeWidth={3} aria-label="全員已帶齊" />
+                            )}
                           </span>
                         ) : (
                           <button
