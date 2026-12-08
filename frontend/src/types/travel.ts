@@ -61,6 +61,8 @@ export interface AccommodationItem {
   lat: number | null;
   lng: number | null;
   notes: string;
+  /** 住宿圖片（訂房截圖、房間、大門照片…）的網址清單；試算表裡以換行分隔存在 images 欄 */
+  images?: string[];
 }
 
 export type ExpenseCategory = '食' | '宿' | '行' | '門票' | '購物' | '其他';

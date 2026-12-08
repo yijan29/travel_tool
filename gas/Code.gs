@@ -444,6 +444,7 @@ function readSheetAsObjects_(sheetName) {
 const OPTIONAL_COLUMNS = {
   Trips: ['members', 'share_key'],
   Itinerary: ['sort_order', 'travel_min'],
+  Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],
   Checklist: ['packed_by'],
   Notes: ['owner'],

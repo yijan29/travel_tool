@@ -99,6 +99,7 @@ export function App() {
     updateNote,
     deleteNote,
     uploadNoteImage,
+    uploadStayImage,
   } = useTravelData();
 
   const {
@@ -366,6 +367,7 @@ export function App() {
             onCreate={createAccommodation}
             onUpdate={updateAccommodation}
             onDelete={deleteAccommodation}
+            onUploadImage={uploadStayImage}
           />
         )}
 

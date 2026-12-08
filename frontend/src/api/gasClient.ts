@@ -114,6 +114,10 @@ function normalizeAccommodations(
     lat: toNumberOrNull(item.lat),
     lng: toNumberOrNull(item.lng),
     notes: String(item.notes || ''),
+    images: String(item.images || '')
+      .split('\n')
+      .map((url) => url.trim())
+      .filter(Boolean),
   }));
 }
 

@@ -89,6 +89,11 @@ const EMPTY_DATA: TravelBootstrapData = {
   notes: [],
 };
 
+/** 住宿圖片在試算表裡是一格，用換行分隔多個網址 */
+function toAccommodationRow(item: AccommodationItem): Record<string, unknown> {
+  return { ...item, images: (item.images ?? []).join('\n') };
+}
+
 export function useTravelData() {
   const gasEnabled = isGasConfigured();
   const pendingShareLink = resolveStartupShareLink(gasEnabled);
@@ -634,7 +639,7 @@ export function useTravelData() {
       };
       persist({ ...data, accommodations: [...data.accommodations, created] });
       showToast(`已新增住宿：${created.hotel_name}`);
-      await syncMutation('Accommodations', 'create', { ...created });
+      await syncMutation('Accommodations', 'create', toAccommodationRow(created));
     },
     [activeTrip.id, data, persist, showToast, syncMutation]
   );
@@ -648,7 +653,7 @@ export function useTravelData() {
         ),
       });
       showToast(`已更新住宿：${item.hotel_name}`);
-      await syncMutation('Accommodations', 'update', { ...item });
+      await syncMutation('Accommodations', 'update', toAccommodationRow(item));
     },
     [data, persist, showToast, syncMutation]
   );
@@ -802,11 +807,11 @@ export function useTravelData() {
   );
 
   /**
-   * 手帳圖片：壓縮後上傳到 Drive 的 {tripId}/Notes 資料夾，回傳縮圖網址。
+   * 圖片上傳（手帳、住宿共用）：壓縮後上傳到 Drive 的 {tripId}/{folder} 資料夾，回傳縮圖網址。
    * 示範模式（沒接 GAS）只回傳壓縮後的本機圖片。
    */
-  const uploadNoteImage = useCallback(
-    async (file: File): Promise<string> => {
+  const uploadImage = useCallback(
+    async (file: File, folder: string): Promise<string> => {
       const online = gasEnabled && authState === 'authenticated' && Boolean(passcode);
       const compressed = await compressImageFile(file, online ? 1600 : 640, online ? 0.82 : 0.7);
       if (!online || !passcode) return compressed.dataUrl;
@@ -814,7 +819,7 @@ export function useTravelData() {
         const uploaded = await uploadDrivePhotoToGas(
           {
             tripId: activeTrip.id,
-            dayFolder: 'Notes',
+            dayFolder: folder,
             fileName: compressed.fileName,
             mimeType: compressed.mimeType,
             base64Data: compressed.base64Data,
@@ -829,6 +834,9 @@ export function useTravelData() {
     },
     [activeTrip.id, authState, gasEnabled, handleUnauthorized, passcode]
   );
+
+  const uploadNoteImage = useCallback((file: File) => uploadImage(file, 'Notes'), [uploadImage]);
+  const uploadStayImage = useCallback((file: File) => uploadImage(file, 'Stays'), [uploadImage]);
 
   return {
     isSharedSession,
@@ -877,5 +885,6 @@ export function useTravelData() {
     updateNote,
     deleteNote,
     uploadNoteImage,
+    uploadStayImage,
   };
 }
