@@ -379,51 +379,6 @@
     "lng": 129.2152334
   },
   {
-    "name": "ha:nok 하녹 韓屋咖啡廳",
-    "local_name": "하녹",
-    "english_name": "Ha:nok",
-    "city_or_area": "釜山機張",
-    "city_english": "Busan",
-    "country_code": "kr",
-    "category": "飲料",
-    "summary": "氣氛絕佳且甜點可愛的質感韓屋咖啡廳",
-    "recommended_items": [
-      "特色韓屋甜點",
-      "咖啡"
-    ],
-    "estimated_stay_minutes": 90,
-    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=%E9%87%9C%E5%B1%B1%E6%A9%9F%E5%BC%B5%20ha%3Anok%20%ED%95%98%EB%85%B9%20%E9%9F%93%E5%B1%8B%E5%92%96%E5%95%A1%E5%BB%B3",
-    "id": "poi-14784",
-    "mention_count": 1,
-    "sources": [
-      "https://alinalife.tw/busan5days/"
-    ],
-    "lat": 37.5813448,
-    "lng": 126.9855018
-  },
-  {
-    "name": "味贊王鹽烤肉",
-    "local_name": "맛찬들왕소금구이",
-    "english_name": "Matchandnl Wangsogumgui",
-    "city_or_area": "釜山西面",
-    "city_english": "Busan",
-    "country_code": "kr",
-    "category": "餐廳",
-    "summary": "3.5公分超厚切豬五花與專人代烤服務的人氣烤肉店",
-    "recommended_items": [
-      "厚切豬五花"
-    ],
-    "estimated_stay_minutes": 60,
-    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=%E9%87%9C%E5%B1%B1%E8%A5%BF%E9%9D%A2%20%E5%91%B3%E8%B4%8A%E7%8E%8B%E9%B9%BD%E7%83%A4%E8%82%89",
-    "id": "poi-790347",
-    "mention_count": 1,
-    "sources": [
-      "https://alinalife.tw/busan5days/"
-    ],
-    "lat": 37.5591041,
-    "lng": 126.8378637
-  },
-  {
     "name": "陝川湯飯家",
     "local_name": "합천국밥집",
     "english_name": "Hapcheon Gukbapjip",
@@ -777,26 +732,6 @@
     "lng": 129.1610222
   },
   {
-    "name": "舒暢鱈魚湯",
-    "local_name": "속시원한대구탕",
-    "english_name": "Soksiwonhan Daegutang",
-    "city_or_area": "釜山海雲台",
-    "city_english": "Busan",
-    "country_code": "kr",
-    "category": "餐廳",
-    "summary": "湯頭清甜鮮美暖胃的在地鱈魚湯",
-    "recommended_items": [],
-    "estimated_stay_minutes": 60,
-    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=%E9%87%9C%E5%B1%B1%E6%B5%B7%E9%9B%B2%E5%8F%B0%20%E8%88%92%E6%9A%A2%E9%B1%88%E9%AD%9A%E6%B9%AF",
-    "id": "poi-943808",
-    "mention_count": 1,
-    "sources": [
-      "https://bobbytravel.tw/busan-travel/"
-    ],
-    "lat": 37.4905779,
-    "lng": 127.0335666
-  },
-  {
     "name": "海雲台傳統市場",
     "local_name": "해운대시장",
     "english_name": "Haeundae Traditional Market",
@@ -897,28 +832,6 @@
     ],
     "lat": 35.1687198,
     "lng": 129.1293987
-  },
-  {
-    "name": "60炸雞",
-    "local_name": "60계치킨",
-    "english_name": "60 Chicken",
-    "city_or_area": "釜山海雲台",
-    "city_english": "Busan",
-    "country_code": "kr",
-    "category": "餐廳",
-    "summary": "BTS柾國加持、酥脆美味的人氣炸雞店",
-    "recommended_items": [
-      "CCC炸雞"
-    ],
-    "estimated_stay_minutes": 60,
-    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=%E9%87%9C%E5%B1%B1%E6%B5%B7%E9%9B%B2%E5%8F%B0%2060%E7%82%B8%E9%9B%9E",
-    "id": "poi-99187",
-    "mention_count": 1,
-    "sources": [
-      "https://bobbytravel.tw/busan-travel/"
-    ],
-    "lat": 37.5909885,
-    "lng": 127.0532362
   },
   {
     "name": "古來思魚糕",
