@@ -94,6 +94,7 @@ function normalizeItinerary(
     time_zone: String(item.time_zone || ''),
     images: splitImageUrls(item.images),
     links: String(item.links || ''),
+    address: String(item.address || ''),
   }));
 }
 

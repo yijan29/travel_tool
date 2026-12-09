@@ -12,8 +12,18 @@ import {
 } from '../utils/timezone';
 import { getDayNumForDate } from '../utils/tripDays';
 
+/** 住宿行程的標題固定是這兩個字，飯店名稱寫在備註、地址另外一欄 */
+export const STAY_TITLE = '住宿';
+
+/** 用「新增住宿」建的行程：分類是住宿、標題就是「住宿」 */
+export function isStayItem(item: Pick<ItineraryItem, 'category' | 'title'>): boolean {
+  return item.category === '住宿' && item.title === STAY_TITLE;
+}
+
 interface ItineraryModalProps {
   initialItem?: ItineraryItem | null;
+  /** 新增時用住宿表單（按 ＋ 選「新增住宿」）；編輯時看項目本身是不是住宿行程 */
+  stayMode?: boolean;
   defaultDay: number;
   defaultDate: string;
   /** 旅程出發日；有的話「第幾天」由日期自動算出，不用另外填 */
@@ -32,6 +42,7 @@ interface ItineraryModalProps {
 
 export function ItineraryModal({
   initialItem,
+  stayMode = false,
   defaultDay,
   defaultDate,
   tripStartDate,
@@ -41,6 +52,8 @@ export function ItineraryModal({
   onClose,
   onSave,
 }: ItineraryModalProps) {
+  const isStay = initialItem ? isStayItem(initialItem) : stayMode;
+  const [address, setAddress] = useState(initialItem?.address ?? '');
   const [manualDayNum, setManualDayNum] = useState(initialItem?.day_num ?? defaultDay);
   const [date, setDate] = useState(initialItem?.date || defaultDate);
   // 旅程有出發日 → 第幾天跟著日期走；沒有出發日才讓使用者自己填
@@ -54,9 +67,9 @@ export function ItineraryModal({
   const canPickZone = destTimeZone !== HOME_TIMEZONE;
   const otherZone = timeZone === HOME_TIMEZONE ? destTimeZone : HOME_TIMEZONE;
   const [durationMin, setDurationMin] = useState(initialItem?.duration_min ?? 60);
-  const [title, setTitle] = useState(initialItem?.title ?? '');
+  const [title, setTitle] = useState(initialItem?.title ?? (isStay ? STAY_TITLE : ''));
   const [category, setCategory] = useState(
-    normalizeItineraryCategory(initialItem?.category ?? '景點')
+    normalizeItineraryCategory(initialItem?.category ?? (isStay ? '住宿' : '景點'))
   );
   const [linkedStayId, setLinkedStayId] = useState('');
   const [transitNote, setTransitNote] = useState(initialItem?.transit_note ?? '');
@@ -79,17 +92,27 @@ export function ItineraryModal({
   );
   const [submitting, setSubmitting] = useState(false);
 
-  /** 從住宿帶入：名稱、座標，地址放進備註；新增時順便帶入入住日 */
+  /**
+   * 從住宿清單帶入：座標＋新增時順便帶入入住日。
+   * 住宿表單：地址填進地址欄、飯店名稱放備註；一般表單：名稱當標題、地址放進備註
+   */
   const applyStay = (stayId: string) => {
     setLinkedStayId(stayId);
     const stay = accommodations.find((a) => a.id === stayId);
     if (!stay) return;
     setCategory('住宿');
-    setTitle(stay.hotel_name);
     setLatStr(stay.lat !== null ? String(stay.lat) : '');
     setLngStr(stay.lng !== null ? String(stay.lng) : '');
-    if (stay.local_address && !note.includes(stay.local_address)) {
-      setNote((prev) => (prev ? `${prev}\n${stay.local_address}` : stay.local_address));
+    if (isStay) {
+      setAddress(stay.local_address);
+      if (stay.hotel_name && !note.includes(stay.hotel_name)) {
+        setNote((prev) => (prev ? `${stay.hotel_name}\n${prev}` : stay.hotel_name));
+      }
+    } else {
+      setTitle(stay.hotel_name);
+      if (stay.local_address && !note.includes(stay.local_address)) {
+        setNote((prev) => (prev ? `${prev}\n${stay.local_address}` : stay.local_address));
+      }
     }
     if (!initialItem && stay.check_in_date && getDayNumForDate(tripStartDate, stay.check_in_date)) {
       setDate(stay.check_in_date);
@@ -120,9 +143,10 @@ export function ItineraryModal({
       note: note.trim(),
       lat: safeLat,
       lng: safeLng,
-      maps_url:
-        initialItem?.maps_url ||
-        buildGoogleMapsSearchUrl(title.trim(), safeLat, safeLng),
+      // 住宿行程的標題只是「住宿」，拿地址去搜才找得到地點
+      maps_url: isStay
+        ? buildGoogleMapsSearchUrl(address.trim() || title.trim(), safeLat, safeLng)
+        : initialItem?.maps_url || buildGoogleMapsSearchUrl(title.trim(), safeLat, safeLng),
       status,
       // 換到別天就不沿用舊那天的排序與移動時間，讓它依時間插入新的那天
       sort_order: movedToOtherDay ? null : (initialItem?.sort_order ?? null),
@@ -131,6 +155,7 @@ export function ItineraryModal({
       time_zone: timeZone === destTimeZone ? '' : timeZone,
       images,
       links: splitLinks(linksText).map(normalizeUrl).join('\n'),
+      address: address.trim(),
     };
 
     try {
@@ -154,7 +179,13 @@ export function ItineraryModal({
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-ink-900">
-            {initialItem ? '編輯行程項目' : '新增行程項目'}
+            {isStay
+              ? initialItem
+                ? '編輯住宿'
+                : '新增住宿'
+              : initialItem
+                ? '編輯行程項目'
+                : '新增行程項目'}
           </h2>
           <button
             type="button"
@@ -167,7 +198,7 @@ export function ItineraryModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
-          {accommodations.length > 0 && (category === '住宿' || !initialItem) && (
+          {accommodations.length > 0 && (isStay || category === '住宿' || !initialItem) && (
             <label className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2">
               <BedDouble className="h-4 w-4 shrink-0 text-amber-700" />
               <span className="shrink-0 text-xs font-bold text-amber-800">加入住宿</span>
@@ -187,6 +218,18 @@ export function ItineraryModal({
             </label>
           )}
 
+          {isStay ? (
+            <div>
+              <label className="mb-1 block font-medium text-ink-700">地址</label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="例：부산광역시 중구 중앙대로 26"
+                className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
+              />
+            </div>
+          ) : (
           <div>
             <label className="mb-1 block font-medium text-ink-700">
               行程 / 地點名稱 *
@@ -200,6 +243,7 @@ export function ItineraryModal({
               className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
             />
           </div>
+          )}
 
           {/* 手機上日期、時間欄太窄會互相蓋住，窄螢幕改成上下排 */}
           <div
@@ -295,7 +339,8 @@ export function ItineraryModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className={`grid gap-2.5 ${isStay ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            {!isStay && (
             <div>
               <label className="mb-1 block font-medium text-ink-700">分類</label>
               <select
@@ -310,6 +355,7 @@ export function ItineraryModal({
                 ))}
               </select>
             </div>
+            )}
             <div>
               <label className="mb-1 block font-medium text-ink-700">停留(分)</label>
               <input
@@ -350,13 +396,13 @@ export function ItineraryModal({
 
           <div>
             <label className="mb-1 block font-medium text-ink-700">
-              備註 / 必點項目 / 預約代號
+              {isStay ? '飯店名稱 / 訂房代號 / 備註' : '備註 / 必點項目 / 預約代號'}
             </label>
             <textarea
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="例：11:30 先抽整理券、預約代號 #8821"
+              placeholder={isStay ? '例：Toyoko Inn 釜山站，訂房代號 #8821' : '例：11:30 先抽整理券、預約代號 #8821'}
               className="w-full rounded-xl border border-ink-200 px-3.5 py-2 focus:border-brand-600 focus:outline-none"
             />
           </div>
@@ -425,7 +471,7 @@ export function ItineraryModal({
               disabled={submitting || dateInvalid || uploadingImages}
               className="flex-1 rounded-xl bg-brand-700 py-2.5 font-semibold text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
             >
-              {submitting ? '儲存中...' : '儲存行程'}
+              {submitting ? '儲存中...' : isStay ? '儲存住宿' : '儲存行程'}
             </button>
           </div>
         </form>

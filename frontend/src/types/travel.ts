@@ -53,6 +53,8 @@ export interface ItineraryItem {
   images?: string[];
   /** 相關連結（官網、訂位頁、攻略文章…），一行一個網址；試算表裡存在 links 欄 */
   links?: string;
+  /** 地址：住宿行程用（標題固定寫「住宿」），卡片上顯示，導航和地標資訊也拿它來搜 */
+  address?: string;
 }
 
 export interface AccommodationItem {

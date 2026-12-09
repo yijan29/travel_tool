@@ -18,6 +18,8 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertTriangle,
+  BedDouble,
+  CalendarPlus,
   CheckCircle2,
   Circle,
   Clock,
@@ -27,6 +29,7 @@ import {
   Globe2,
   GripVertical,
   Link2,
+  MapPin,
   Navigation,
   Plus,
   Route,
@@ -226,6 +229,15 @@ export function ItineraryPage({
 }: ItineraryPageProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null);
+  // 浮動 ＋ 先跳出選單：新增行程或新增住宿
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [stayMode, setStayMode] = useState(false);
+  const openCreate = (asStay: boolean) => {
+    setAddMenuOpen(false);
+    setEditingItem(null);
+    setStayMode(asStay);
+    setModalOpen(true);
+  };
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'stays'>('day');
 
   const destTimeZone = activeTrip.timezone || 'Asia/Seoul';
@@ -345,19 +357,48 @@ export function ItineraryPage({
       </div>
 
       {/* 浮動新增鈕：固定在畫面右下，捲到哪都按得到 */}
+      {viewMode !== 'stays' && addMenuOpen && (
+        // 點選單以外的地方就收起來
+        <div className="fixed inset-0 z-20" aria-hidden onClick={() => setAddMenuOpen(false)} />
+      )}
       {viewMode !== 'stays' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl justify-end px-4 safe-bottom">
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl flex-col items-end gap-2 px-4 safe-bottom">
+          {addMenuOpen && (
+            <div
+              role="menu"
+              aria-label="新增"
+              className="pointer-events-auto overflow-hidden rounded-2xl border border-ink-200 bg-white text-sm font-bold text-ink-800 shadow-lg shadow-ink-950/20"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openCreate(false)}
+                className="flex w-full items-center gap-2.5 px-4 py-3 hover:bg-ink-50"
+              >
+                <CalendarPlus className="h-4 w-4 text-brand-700" />
+                新增行程
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openCreate(true)}
+                className="flex w-full items-center gap-2.5 border-t border-ink-100 px-4 py-3 hover:bg-ink-50"
+              >
+                <BedDouble className="h-4 w-4 text-amber-700" />
+                新增住宿
+              </button>
+            </div>
+          )}
           <button
             type="button"
-            aria-label="新增行程"
-            title="新增行程"
-            onClick={() => {
-              setEditingItem(null);
-              setModalOpen(true);
-            }}
+            aria-label="新增"
+            aria-haspopup="menu"
+            aria-expanded={addMenuOpen}
+            title="新增行程或住宿"
+            onClick={() => setAddMenuOpen((open) => !open)}
             className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-ink-950/25 transition hover:bg-brand-800 active:scale-95"
           >
-            <Plus className="h-7 w-7" />
+            <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
           </button>
         </div>
       )}
@@ -529,10 +570,7 @@ export function ItineraryPage({
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingItem(null);
-                  setModalOpen(true);
-                }}
+                onClick={() => openCreate(false)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
@@ -558,21 +596,23 @@ export function ItineraryPage({
                 const catClass =
                   CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS['其他'];
 
-                const currentPlaceName = resolveReadablePlaceName(
-                  item.title,
-                  item.maps_url
-                );
+                // 住宿行程的標題只是「住宿」，有地址就用地址找地點
+                const currentPlaceName = item.address
+                  ? item.address
+                  : resolveReadablePlaceName(item.title, item.maps_url);
 
                 // 若有上一站（或當日飯店），自動帶入起點讓 Google Maps 直接畫出完整路線
                 const autoOriginName = prev
-                  ? resolveReadablePlaceName(prev.title, prev.maps_url)
+                  ? prev.address || resolveReadablePlaceName(prev.title, prev.maps_url)
                   : dayHotel
                     ? dayHotel.local_address || dayHotel.hotel_name
                     : undefined;
                 const autoOriginLabel = prev ? '從上一站導航' : '從飯店出發';
 
                 const autoOrigin = prev ?? dayHotel;
-                const routeFromPrev: DirectionsOptions | null = autoOriginName
+                // 起點和這一站是同一個地方（例如住宿行程本身就是當晚飯店）就不顯示路線
+                const routeFromPrev: DirectionsOptions | null =
+                  autoOriginName && autoOriginName !== currentPlaceName
                   ? {
                       originName: autoOriginName,
                       originLat: autoOrigin?.lat,
@@ -688,6 +728,13 @@ export function ItineraryPage({
                             {item.title}
                           </h3>
 
+                          {item.address && (
+                            <p className="flex items-start gap-1.5 text-xs font-semibold text-ink-700">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                              <span className="leading-relaxed">{item.address}</span>
+                            </p>
+                          )}
+
                           {item.transit_note && (
                             <div className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
                               <TrainFront className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -749,7 +796,7 @@ export function ItineraryPage({
                             </NavLink>
                             <PlaceLink
                               place={{
-                                name: item.title,
+                                name: item.address || item.title,
                                 lat: item.lat,
                                 lng: item.lng,
                                 mapsUrl: item.maps_url,
@@ -804,6 +851,7 @@ export function ItineraryPage({
       {modalOpen && (
         <ItineraryModal
           initialItem={editingItem}
+          stayMode={stayMode}
           defaultDay={selectedDay}
           defaultDate={dateByDay.get(selectedDay) ?? ''}
           tripStartDate={activeTrip.start_date}
