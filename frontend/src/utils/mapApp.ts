@@ -61,6 +61,14 @@ const NAVER_ROUTE_MODE = {
   driving: 'car',
 } as const;
 
+/**
+ * Naver App 連結的參數字串：空格用 %20，不用 URLSearchParams 預設的 +
+ * （Naver 文件沒說 App 會把 + 當空格）。值裡真正的 + 已被編成 %2B，不受影響。
+ */
+function toNaverQuery(params: URLSearchParams): string {
+  return params.toString().replace(/\+/g, '%20');
+}
+
 export interface NaverLinks {
   /** nmap:// App 連結（手機上開 Naver Map App） */
   appUrl: string;
@@ -90,7 +98,7 @@ export function buildNaverMapLinks({
 
   if (!hasCoord(destinationLat, destinationLng)) {
     const params = new URLSearchParams({ query: destName, appname });
-    return { appUrl: `nmap://search?${params.toString()}`, webUrl };
+    return { appUrl: `nmap://search?${toNaverQuery(params)}`, webUrl };
   }
 
   const params = new URLSearchParams();
@@ -111,7 +119,7 @@ export function buildNaverMapLinks({
       ? 'navigation'
       : `route/${NAVER_ROUTE_MODE[travelMode]}`;
 
-  return { appUrl: `nmap://${action}?${params.toString()}`, webUrl };
+  return { appUrl: `nmap://${action}?${toNaverQuery(params)}`, webUrl };
 }
 
 export interface PlaceOptions {
@@ -141,10 +149,10 @@ export function buildNaverPlaceLinks({ name, lat, lng, mapsUrl, regionHint }: Pl
       name: query,
       appname,
     });
-    return { appUrl: `nmap://place?${params.toString()}`, webUrl };
+    return { appUrl: `nmap://place?${toNaverQuery(params)}`, webUrl };
   }
   const params = new URLSearchParams({ query, appname });
-  return { appUrl: `nmap://search?${params.toString()}`, webUrl };
+  return { appUrl: `nmap://search?${toNaverQuery(params)}`, webUrl };
 }
 
 /** 給 <a href> 用的地點資訊網址 */
