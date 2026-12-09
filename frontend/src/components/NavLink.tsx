@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { DirectionsOptions } from '../utils/geo';
-import { buildNaverMapLinks, buildNavHref, openNaverMap, useMapApp } from '../utils/mapApp';
+import { buildNavHref, openNaverMap, resolveNaverMapLinks, useMapApp } from '../utils/mapApp';
 
 interface NavLinkProps {
   options: DirectionsOptions;
@@ -22,7 +22,7 @@ export function NavLink({ options, className, title, children }: NavLinkProps) {
       onClick={(e) => {
         if (app !== 'naver') return;
         e.preventDefault();
-        openNaverMap(buildNaverMapLinks(options));
+        void openNaverMap(() => resolveNaverMapLinks(options));
       }}
     >
       {children}

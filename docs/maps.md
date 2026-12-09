@@ -8,6 +8,7 @@
 - [Google Maps JavaScript API](#google-maps-javascript-api)
 - [Google Maps URLs](#google-maps-urls)
 - [Naver Map URL Scheme](#naver-map-url-scheme)
+- [先用 Google 查韓文地名](#先用-google-查韓文地名)
 - [導航 App 切換](#導航-app-切換)
 - [限制與注意事項](#限制與注意事項)
 - [相關檔案](#相關檔案)
@@ -20,8 +21,9 @@
 | 地標資訊、地點連結（選 Google 時） | Google Maps URLs（Search） | ❌ | ❌ |
 | 導航按鈕（選 Google 時） | Google Maps URLs（Directions） | ❌ | ❌ |
 | 導航按鈕、地標資訊（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
+| 選 Naver 時把中文地名查成韓文名稱與座標 | Google Places API (New) Text Search（JS 的 `Place.searchByText`） | ✅ | ✅ |
 
-沒有使用的服務：Google Places、Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
+沒有使用的服務：Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
 
 - 兩點距離由前端 `calculateDistanceKm`（Haversine 公式）計算直線距離。
 - 爬蟲取得座標用的是 Nominatim（OpenStreetMap），不是 Google Geocoding。
@@ -48,9 +50,11 @@
 
 ### Google Cloud 設定
 
-1. 啟用 **Maps JavaScript API**。
+1. 啟用 **Maps JavaScript API** 與 **Places API (New)**。
 2. 在 Map Management 建立一個 Map ID（類型 JavaScript）。
-3. API key 設定 HTTP referrer 限制為部署網域，並把 API 限制為只允許 Maps JavaScript API。
+3. API key 設定 HTTP referrer 限制為部署網域，並把 API 限制為只允許 Maps JavaScript API 與 Places API (New)。
+
+沒有啟用 Places API (New) 時，地圖頁照常運作，但選 Naver 時會查不到韓文地名，只能用原本的地名搜尋。
 
 ## Google Maps URLs
 
@@ -113,6 +117,25 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 - 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶，省略時 Naver 從目前位置出發。
 - 網頁版備援一律用搜尋頁 `https://map.naver.com/p/search/<地名>`。Naver 沒有公開網頁版路線網址的格式，所以不自行拼湊。
 
+## 先用 Google 查韓文地名
+
+Naver 直接用中文地名搜尋常常找不到地點，所以選 Naver 時，點擊導航或地點連結後會先用 Google 查一次，再把結果帶去 Naver。程式在 `frontend/src/utils/placeLookup.ts` 的 `lookupKoreanPlace`。
+
+1. 先用與 Google 連結相同的整理後地名（含 `regionHint`）當查詢字串。
+2. 呼叫 `Place.searchByText`，`language` 設為 `ko`，只取第一筆的 `displayName` 與 `location`。
+3. Naver 的地名改用 Google 回傳的韓文名稱。座標以行程原本存的為主，沒有座標時才用 Google 查到的。
+4. 結果存在 localStorage（key：`my_travel_pwa_place_ko_v1`），同一個地名只查一次，之後不再計費。
+
+以下情況不查 Google，直接用原本的地名：
+
+- 地名本身已含韓文。
+- 沒有設定 `VITE_GOOGLE_MAPS_API_KEY`（例如本機開發沒有 `.env`）。
+- 查詢失敗、查不到，或超過 2.5 秒沒有回應。
+
+Maps JavaScript API 由 `@googlemaps/js-api-loader` 載入，與地圖頁的 `@vis.gl/react-google-maps` 共用同一份，不會重複載入。
+
+計費方面，Text Search 取 `displayName` 與 `location` 屬於 Text Search Pro 等級，每個不同的地名只在第一次點擊時計費一次。
+
 ## 導航 App 切換
 
 使用者可在畫面上切換導航要開 Google 或 Naver，選擇存在 localStorage（key：`my_travel_pwa_map_app_v1`），預設為 Google。切換鈕位置：
@@ -161,7 +184,8 @@ flowchart TD
 
     Start(["點擊導航按鈕"]):::startEnd --> App{"目前選擇的地圖 App?"}:::decision
     App -->|"Google"| G["開啟 Google Maps Directions 網址"]:::success
-    App -->|"Naver"| Device{"是手機嗎?"}:::decision
+    App -->|"Naver"| Lookup["用 Google 查韓文名稱與座標<br/>已快取或已是韓文則略過"]:::process
+    Lookup --> Device{"是手機嗎?"}:::decision
     Device -->|"否"| Web["新分頁開 Naver 網頁版搜尋"]:::success
     Device -->|"是"| Coord{"目的地有座標?"}:::decision
     Coord -->|"有"| Route["開 nmap://route 或 nmap://navigation"]:::process
@@ -175,7 +199,8 @@ flowchart TD
 ## 限制與注意事項
 
 - **Naver 規劃路線一定要有座標。** 沒有座標的地點只能用地名搜尋，起點沒有座標時會改從目前位置出發。
-- **中文地名在 Naver 可能搜不到。** 有座標時 App 直接用座標不受影響，退回搜尋時，用韓文地名比較準確。
+- **中文地名在 Naver 搜不到。** 因此會先用 Google 查韓文名稱，查不到時才用原本的地名，這時用韓文地名比較準確。
+- **第一次點擊某個地名會稍慢**，因為要等 Google 查詢（最多 2.5 秒），之後同一個地名走快取。
 - **Naver 網頁版只做到搜尋地點**，不會直接畫出路線。
 - **iOS 未安裝 Naver Map 時**，Safari 可能先跳出「無法開啟網頁」的提示，1.5 秒後才轉到網頁版。
 - **Google Maps 在韓國** 只支援大眾運輸路線，步行與開車導航不完整，這是在韓國旅遊時建議切換到 Naver 的主要原因。
@@ -186,6 +211,7 @@ flowchart TD
 | :--- | :--- |
 | `frontend/src/utils/geo.ts` | 距離計算、地名整理、Google Maps URLs 產生 |
 | `frontend/src/utils/mapApp.ts` | 導航 App 偏好、Naver 導航與地點連結產生、開啟 App 與備援 |
+| `frontend/src/utils/placeLookup.ts` | 用 Google Places 查韓文地名與座標，含 localStorage 快取 |
 | `frontend/src/components/NavLink.tsx` | 依偏好開啟 Google 或 Naver 的導航按鈕 |
 | `frontend/src/components/PlaceLink.tsx` | 依偏好開啟 Google 或 Naver 的地點資訊連結 |
 | `frontend/src/components/MapAppToggle.tsx` | Google 與 Naver 切換鈕 |

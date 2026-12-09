@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import {
-  buildNaverPlaceLinks,
   buildPlaceHref,
   MAP_APP_LABELS,
   openNaverMap,
+  resolveNaverPlaceLinks,
   useMapApp,
   type PlaceOptions,
 } from '../utils/mapApp';
@@ -30,7 +30,7 @@ export function PlaceLink({ place, className, iconOnly = false, children }: Plac
       onClick={(e) => {
         if (app !== 'naver') return;
         e.preventDefault();
-        openNaverMap(buildNaverPlaceLinks(place));
+        void openNaverMap(() => resolveNaverPlaceLinks(place));
       }}
     >
       {children}

@@ -6,6 +6,7 @@ import {
   resolveReadablePlaceName,
   type DirectionsOptions,
 } from './geo';
+import { lookupKoreanPlace } from './placeLookup';
 
 /** 使用者選擇用哪個地圖 App 導航 */
 export type MapApp = 'google' | 'naver';
@@ -164,14 +165,60 @@ function isMobileDevice(): boolean {
 }
 
 /**
- * 手機：先嘗試開 Naver Map App，1.5 秒後畫面還在（沒裝 App）就改開網頁版。
- * 電腦：直接開網頁版。
+ * 先用 Google 把目的地（和起點）查成韓文名稱與座標，再組 Naver 導航連結。
+ * 原本就有的座標優先；查不到時沿用原本的地名。
  */
-export function openNaverMap(links: NaverLinks): void {
+export async function resolveNaverMapLinks(options: DirectionsOptions): Promise<NaverLinks> {
+  const destQuery = normalizePlaceQuery(options.destinationName, options.regionHint);
+  const originQuery = options.originName
+    ? normalizePlaceQuery(options.originName, options.regionHint)
+    : '';
+  const [dest, origin] = await Promise.all([
+    lookupKoreanPlace(destQuery),
+    originQuery ? lookupKoreanPlace(originQuery) : Promise.resolve(null),
+  ]);
+  return buildNaverMapLinks({
+    ...options,
+    // 地名已整理過，不再加中文地區前綴
+    regionHint: undefined,
+    destinationName: dest?.name ?? (destQuery || options.destinationName),
+    destinationLat: options.destinationLat ?? dest?.lat,
+    destinationLng: options.destinationLng ?? dest?.lng,
+    originName: origin?.name ?? (originQuery || options.originName),
+    originLat: options.originLat ?? origin?.lat,
+    originLng: options.originLng ?? origin?.lng,
+  });
+}
+
+/** 先用 Google 查出韓文名稱與座標，再組 Naver 地點連結 */
+export async function resolveNaverPlaceLinks(place: PlaceOptions): Promise<NaverLinks> {
+  const query = resolveReadablePlaceName(place.name, place.mapsUrl, place.regionHint);
+  const found = await lookupKoreanPlace(query);
+  return buildNaverPlaceLinks({
+    name: found?.name ?? (query || place.name),
+    lat: place.lat ?? found?.lat,
+    lng: place.lng ?? found?.lng,
+  });
+}
+
+/**
+ * 點擊後開 Naver Map（getLinks 會先用 Google 查韓文地名，需要一點時間）。
+ * 手機：先嘗試開 Naver Map App，1.5 秒後畫面還在（沒裝 App）就改開網頁版。
+ * 電腦：先同步開一個空白分頁（避免被擋彈出視窗），查完再導到網頁版。
+ */
+export async function openNaverMap(getLinks: () => Promise<NaverLinks>): Promise<void> {
   if (!isMobileDevice()) {
-    window.open(links.webUrl, '_blank', 'noopener,noreferrer');
+    const win = window.open('', '_blank');
+    const links = await getLinks();
+    if (win) {
+      win.opener = null;
+      win.location.href = links.webUrl;
+    } else {
+      window.open(links.webUrl, '_blank', 'noopener,noreferrer');
+    }
     return;
   }
+  const links = await getLinks();
   const fallback = window.setTimeout(() => {
     if (!document.hidden) window.location.href = links.webUrl;
   }, 1500);
