@@ -386,10 +386,14 @@ function buildBootstrapPayload_(auth) {
     expenses: readSheetAsObjects_(SHEET_NAMES.EXPENSES),
     checklist: readSheetAsObjects_(SHEET_NAMES.CHECKLIST),
     notes: readSheetAsObjects_(SHEET_NAMES.NOTES),
+    // 景點池：試算表管理的景點，前端會和 data/pois/{trip_id}.json 合併顯示
+    pois: readSheetAsObjects_(SHEET_NAMES.POI_POOL),
   };
 
   if (auth.role === 'shared') {
     const onlyTrip = (rows) => rows.filter((r) => String(r.trip_id) === auth.tripId);
+    const sharedTrip = payload.trips.find((t) => String(t.id) === auth.tripId);
+    payload.pois = payload.pois.filter((p) => poiBelongsToTrip_(p, sharedTrip, auth.tripId));
     payload.trips = payload.trips
       .filter((t) => String(t.id) === auth.tripId)
       .map((t) => {
@@ -405,6 +409,18 @@ function buildBootstrapPayload_(auth) {
   }
 
   return payload;
+}
+
+/**
+ * 景點屬於哪趟旅程：有填 trip_id 就照 trip_id；
+ * 舊版 POI_Pool 沒有 trip_id 欄（或留空）時，用 country_code 對旅程的國家。
+ */
+function poiBelongsToTrip_(poi, trip, tripId) {
+  const poiTripId = String(poi.trip_id || '').trim();
+  if (poiTripId) return poiTripId === tripId;
+  const poiCountry = String(poi.country_code || '').trim().toLowerCase();
+  const tripCountry = String((trip && trip.country_code) || '').trim().toLowerCase();
+  return Boolean(poiCountry) && poiCountry === tripCountry;
 }
 
 // ==========================================
@@ -1049,6 +1065,7 @@ function seedMultiTripSheets_(overwriteExisting) {
       name: SHEET_NAMES.POI_POOL,
       headers: [
         'id',
+        'trip_id',
         'name',
         'local_name',
         'english_name',
@@ -1064,9 +1081,9 @@ function seedMultiTripSheets_(overwriteExisting) {
         'google_maps_url',
       ],
       rows: [
-        ['poi-busan-01', '海雲台藍線公園 天空膠囊列車', '해운대 블루라인파크', 'Haeundae Blueline Park', '景點', '釜山海雲台', 'kr', '超人氣彩色空中膠囊小火車，沿海高架飽覽無敵海景', '尾浦→青沙浦單程票', 60, 35.1597, 129.1726, 2, makeMapsSearchUrl_('釜山 海雲台藍線公園 尾浦站')],
-        ['poi-busan-02', '光復路時尚街＆樂天百貨光復店', '광복로 패션거리', 'Gwangbok-ro Fashion Street', '購物', '釜山南浦洞', 'kr', '南浦洞最熱鬧逛街大道，服飾、藥妝與空中花園夜景一次滿足', 'Olive Young、樂天超市補伴手禮', 120, 35.0989, 129.0322, 2, makeMapsSearchUrl_('釜山 光復路時尚街')],
-        ['poi-kyoto-01', '中村藤吉 京都駅店', '中村藤吉 京都駅店', 'Nakamura Tokichi Kyoto Station', '飲料', '京都車站', 'jp', '宇治老字號抹茶專賣店，生茶果凍與抹茶聖代必吃', '生茶ゼリイ抹茶', 60, 34.9858, 135.7588, 3, makeMapsSearchUrl_('中村藤吉 京都駅店')],
+        ['poi-busan-01', BUSAN_ID, '海雲台藍線公園 天空膠囊列車', '해운대 블루라인파크', 'Haeundae Blueline Park', '景點', '釜山海雲台', 'kr', '超人氣彩色空中膠囊小火車，沿海高架飽覽無敵海景', '尾浦→青沙浦單程票', 60, 35.1597, 129.1726, 2, makeMapsSearchUrl_('釜山 海雲台藍線公園 尾浦站')],
+        ['poi-busan-02', BUSAN_ID, '光復路時尚街＆樂天百貨光復店', '광복로 패션거리', 'Gwangbok-ro Fashion Street', '購物', '釜山南浦洞', 'kr', '南浦洞最熱鬧逛街大道，服飾、藥妝與空中花園夜景一次滿足', 'Olive Young、樂天超市補伴手禮', 120, 35.0989, 129.0322, 2, makeMapsSearchUrl_('釜山 光復路時尚街')],
+        ['poi-kyoto-01', KYOTO_ID, '中村藤吉 京都駅店', '中村藤吉 京都駅店', 'Nakamura Tokichi Kyoto Station', '飲料', '京都車站', 'jp', '宇治老字號抹茶專賣店，生茶果凍與抹茶聖代必吃', '生茶ゼリイ抹茶', 60, 34.9858, 135.7588, 3, makeMapsSearchUrl_('中村藤吉 京都駅店')],
       ],
     },
   ];

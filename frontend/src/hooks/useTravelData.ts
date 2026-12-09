@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchBootstrapFromGas,
   fetchLocalPois,
+  mergePois,
+  poiBelongsToTrip,
   GasAuthError,
   GasForbiddenError,
   isGasConfigured,
@@ -138,7 +140,8 @@ export function useTravelData() {
     gasEnabled && loadPasscode() ? loadPendingMutations() : []
   );
 
-  const [pois, setPois] = useState<PoiItem[]>([]);
+  // data/pois/{tripId}.json 的景點（爬蟲產生）；試算表 POI_Pool 的景點在 data.pois
+  const [jsonPois, setJsonPois] = useState<PoiItem[]>([]);
   const [syncMode, setSyncMode] = useState<SyncMode>(
     gasEnabled ? 'offline' : 'demo'
   );
@@ -196,6 +199,16 @@ export function useTravelData() {
   const activeNotes = useMemo(
     () => (data.notes ?? []).filter((n) => n.trip_id === activeTrip.id),
     [activeTrip.id, data.notes]
+  );
+
+  // 景點池 = 試算表 POI_Pool（這趟旅程的）＋ JSON；同 id 或同名時試算表優先
+  const pois = useMemo(
+    () =>
+      mergePois(
+        (data.pois ?? []).filter((p) => poiBelongsToTrip(p, activeTrip)),
+        jsonPois
+      ),
+    [activeTrip, data.pois, jsonPois]
   );
 
   const showToast = useCallback((message: string) => {
@@ -431,14 +444,15 @@ export function useTravelData() {
   }, [authState, gasEnabled, passcode, syncFromCloud]);
 
   // 切換旅程時只載入該旅程專屬的景點池 data/pois/{tripId}.json，完全隔離不混雜
+  // （試算表 POI_Pool 的景點隨 bootstrap 一起同步，在上面的 pois 合併）
   useEffect(() => {
     let cancelled = false;
     void fetchLocalPois(activeTrip.id)
       .then((list) => {
-        if (!cancelled) setPois(list);
+        if (!cancelled) setJsonPois(list);
       })
       .catch(() => {
-        if (!cancelled) setPois([]);
+        if (!cancelled) setJsonPois([]);
       });
     return () => {
       cancelled = true;

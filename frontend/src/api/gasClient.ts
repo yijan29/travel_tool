@@ -191,6 +191,57 @@ function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): 
     .filter((n) => NOTE_TYPES.includes(n.type));
 }
 
+/** 試算表的「推薦品項」是一格文字，可用換行、頓號或逗號分隔 */
+function splitRecommendedItems(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  return String(value ?? '')
+    .split(/[\n、,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function normalizePois(raw: Record<string, unknown>[]): PoiItem[] {
+  return raw
+    .map((item, idx) => ({
+      id: String(item.id || `poi-sheet-${idx}`),
+      trip_id: String(item.trip_id || ''),
+      source: 'sheet' as const,
+      name: String(item.name || '').trim(),
+      local_name: String(item.local_name || ''),
+      english_name: String(item.english_name || ''),
+      category: normalizeItineraryCategory(String(item.category || '')),
+      city_or_area: String(item.city_or_area || ''),
+      country_code: String(item.country_code || '').trim().toLowerCase(),
+      summary: String(item.summary || ''),
+      recommended_items: splitRecommendedItems(item.recommended_items),
+      estimated_stay_minutes: Number(item.estimated_stay_minutes) || 60,
+      lat: toNumberOrNull(item.lat),
+      lng: toNumberOrNull(item.lng),
+      mention_count: Number(item.mention_count) || 0,
+      google_maps_url: String(item.google_maps_url || ''),
+    }))
+    .filter((p) => p.name);
+}
+
+/**
+ * 景點屬於哪趟旅程：有填 trip_id 就照 trip_id；
+ * 沒填（或舊版 POI_Pool 沒有 trip_id 欄）時，用 country_code 對旅程的國家。
+ */
+export function poiBelongsToTrip(poi: PoiItem, trip: TripItem): boolean {
+  if (poi.trip_id) return poi.trip_id === trip.id;
+  return Boolean(poi.country_code) && poi.country_code === trip.country_code.toLowerCase();
+}
+
+/** 試算表景點優先：同 id 或同名稱的 JSON 景點會被試算表那筆取代 */
+export function mergePois(sheetPois: PoiItem[], jsonPois: PoiItem[]): PoiItem[] {
+  const ids = new Set(sheetPois.map((p) => p.id));
+  const names = new Set(sheetPois.map((p) => p.name.trim().toLowerCase()));
+  const rest = jsonPois.filter(
+    (p) => !ids.has(p.id) && !names.has(p.name.trim().toLowerCase())
+  );
+  return [...sheetPois, ...rest];
+}
+
 async function postToGas<
   TResponse extends { status: string; code?: string; message?: string },
 >(payload: Record<string, unknown>): Promise<TResponse> {
@@ -240,6 +291,7 @@ export async function fetchBootstrapFromGas(token: string): Promise<TravelBootst
     expenses?: Record<string, unknown>[];
     checklist?: Record<string, unknown>[];
     notes?: Record<string, unknown>[];
+    pois?: Record<string, unknown>[];
   }>({
     action: 'getBootstrap',
     token,
@@ -273,6 +325,7 @@ export async function fetchBootstrapFromGas(token: string): Promise<TravelBootst
     expenses: normalizeExpenses(json.expenses ?? [], defaultTripId),
     checklist: normalizeChecklist(json.checklist ?? [], defaultTripId),
     notes: normalizeNotes(json.notes ?? [], defaultTripId),
+    pois: normalizePois(json.pois ?? []),
     lastSyncedAt: json.timestamp || new Date().toISOString(),
   };
 }
@@ -378,6 +431,7 @@ export async function fetchLocalPois(tripId: string): Promise<PoiItem[]> {
   if (!Array.isArray(data)) return [];
   return data.map((p) => ({
     ...p,
+    source: 'json' as const,
     category: normalizeItineraryCategory(p.category),
   }));
 }

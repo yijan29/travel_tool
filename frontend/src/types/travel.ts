@@ -153,6 +153,10 @@ export interface NoteItem {
 
 export interface PoiItem {
   id: string;
+  /** 試算表 POI_Pool 的景點才有；JSON 景點池本身就分旅程存檔 */
+  trip_id?: string;
+  /** 景點來源：試算表（POI_Pool）或爬蟲產生的 JSON */
+  source?: 'sheet' | 'json';
   name: string;
   local_name?: string;
   english_name?: string;
@@ -187,6 +191,8 @@ export interface TravelBootstrapData {
   expenses: ExpenseItem[];
   checklist: ChecklistItem[];
   notes: NoteItem[];
+  /** 試算表 POI_Pool 的景點（所有看得到的旅程），顯示時再依旅程篩選並和 JSON 合併 */
+  pois?: PoiItem[];
   lastSyncedAt?: string;
 }
 
