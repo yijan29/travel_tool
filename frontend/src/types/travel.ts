@@ -107,9 +107,9 @@ export interface ChecklistItem {
 }
 
 /**
- * 手帳的內容種類
+ * 備忘錄的內容種類
  * - phrase：會話卡（放在「小工具」分頁）
- * - entry：手帳一則（多張圖片＋連結＋備註＋地點）
+ * - entry：備忘錄一則（多張圖片＋連結＋備註＋地點）
  * - shopping：購物清單
  * - image / link：舊版的圖片、文章，畫面上一律當成 entry 顯示，編輯存檔後轉成 entry
  */
@@ -121,7 +121,7 @@ export type PhraseCategory = '餐廳' | '交通' | '購物' | '住宿' | '緊急
 export type ShoppingPriority = '必買' | '有看到再買';
 
 /**
- * 手帳項目（試算表 Notes 表，各種內容共用欄位）
+ * 備忘錄項目（試算表 Notes 表，各種內容共用欄位）
  * - phrase：title 中文、local_text 當地語言、pronunciation 讀音、category 分類
  * - entry：title 標題、images 圖片（最多五張）、url 連結（換行分隔可放多個）、note 備註、place 地點
  * - shopping：title 品名、place 在哪買（分組用）、category 必買／有看到再買、images 圖片、price/currency 價格、is_done 已買
@@ -145,7 +145,7 @@ export interface NoteItem {
   currency: string;
   is_done: boolean;
   created_at: string;
-  /** 誰的手帳；空字串＝大家共用 */
+  /** 誰的備忘錄；空字串＝大家共用 */
   owner: string;
   /** 購物清單手動排的順序；沒排過的是 null，排在最後 */
   sort_order?: number | null;

@@ -18,6 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   BookOpen,
+  CheckSquare,
   Check,
   ExternalLink,
   GripVertical,
@@ -42,6 +43,8 @@ import { useTripOwner } from '../hooks/useTripOwner';
 import type { NoteItem, ShoppingPriority, TripItem } from '../types/travel';
 import { parseNames } from '../utils/split';
 import { hostOf } from '../utils/links';
+import { useRememberedTab } from '../hooks/useRememberedTab';
+import { PackingPage, type PackingPageProps } from './PackingPage';
 
 interface NotebookPageProps {
   activeTrip: TripItem;
@@ -51,16 +54,19 @@ interface NotebookPageProps {
   onReorder: (changed: NoteItem[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUploadImage: (file: File) => Promise<string>;
+  /** 打包清單用的資料與動作 */
+  packing: Omit<PackingPageProps, 'activeTrip'>;
 }
 
-type SubTab = 'entry' | 'shopping';
+type SubTab = 'entry' | 'shopping' | 'packing';
 
 const SUB_TABS: { key: SubTab; label: string; icon: typeof BookOpen }[] = [
-  { key: 'entry', label: '手帳', icon: BookOpen },
+  { key: 'entry', label: '備忘錄', icon: BookOpen },
   { key: 'shopping', label: '購物清單', icon: ShoppingBag },
+  { key: 'packing', label: '打包清單', icon: CheckSquare },
 ];
 
-/** 舊的圖片、文章也一起當手帳顯示 */
+/** 舊的圖片、文章也一起當備忘錄顯示 */
 const isEntry = (n: NoteItem) => n.type === 'entry' || n.type === 'image' || n.type === 'link';
 
 const NO_PLACE = '未指定地點';
@@ -118,11 +124,17 @@ export function NotebookPage({
   onReorder,
   onDelete,
   onUploadImage,
+  packing,
 }: NotebookPageProps) {
-  const [subTab, setSubTab] = useState<SubTab>('entry');
+  // 記住上次開的小分頁，下次回到備忘錄停在同一個
+  const [subTab, setSubTab] = useRememberedTab<SubTab>(
+    'notebook',
+    ['entry', 'shopping', 'packing'],
+    'entry'
+  );
   const [owner, setOwner] = useTripOwner(activeTrip.id);
 
-  // 下拉選單：大家共用＋旅伴名單；已被移出名單但還有手帳的人也列出來，才看得到舊資料
+  // 下拉選單：大家共用＋旅伴名單；已被移出名單但還有備忘錄的人也列出來，才看得到舊資料
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
   const ownerOptions = useMemo(() => {
     const extra = notes.map((n) => n.owner).filter((o) => o && !members.includes(o));
@@ -144,7 +156,7 @@ export function NotebookPage({
   const currency = activeTrip.default_currency || 'TWD';
   const rate = activeTrip.default_exchange_rate || 0;
 
-  // 手帳：新的在上面
+  // 備忘錄：新的在上面
   const entries = useMemo(
     () =>
       visibleNotes.filter(isEntry).sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -295,10 +307,11 @@ export function NotebookPage({
 
   return (
     <div className="space-y-4">
-      {hasOwners && (
+      {/* 打包清單有自己的「看誰的清單」，這裡只給備忘錄和購物清單用 */}
+      {hasOwners && subTab !== 'packing' && (
         <label className="flex items-center gap-2 rounded-2xl border bg-white px-4 py-2.5 shadow-xs">
           <UserRound className="h-4 w-4 shrink-0 text-ink-700" />
-          <span className="shrink-0 text-xs font-bold text-ink-700">誰的手帳</span>
+          <span className="shrink-0 text-xs font-bold text-ink-700">誰的備忘錄</span>
           <select
             value={currentOwner}
             onChange={(e) => setOwner(e.target.value)}
@@ -315,8 +328,8 @@ export function NotebookPage({
 
       <div
         role="tablist"
-        aria-label="手帳分類"
-        className="grid grid-cols-2 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold"
+        aria-label="備忘錄分類"
+        className="grid grid-cols-3 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold"
       >
         {SUB_TABS.map(({ key, label, icon: Icon }) => (
           <button
@@ -335,7 +348,7 @@ export function NotebookPage({
         ))}
       </div>
 
-      {/* 手帳 */}
+      {/* 備忘錄 */}
       {subTab === 'entry' && (
         <div className="space-y-3">
           <button
@@ -344,7 +357,7 @@ export function NotebookPage({
             className="flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-ink-300 py-3 text-xs font-bold text-ink-700 hover:bg-ink-100"
           >
             <Plus className="h-4 w-4" />
-            新增手帳
+            新增備忘錄
           </button>
           {entries.length === 0 &&
             emptyHint('網路上看到的攻略圖、文章連結、想去的地方，放幾張圖、貼連結、寫幾句備註存在這裡。')}
@@ -355,18 +368,18 @@ export function NotebookPage({
               <article key={n.id} className="space-y-2 rounded-2xl border bg-white p-4 shadow-xs">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="min-w-0 text-sm font-bold leading-snug text-ink-950">
-                    {n.title || (links[0] ? hostOf(links[0]) : '手帳')}
+                    {n.title || (links[0] ? hostOf(links[0]) : '備忘錄')}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setFormState({ kind: 'entry', editing: n })}
                     className="-mr-1 -mt-1 shrink-0 rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-700"
-                    aria-label={`編輯 ${n.title || '手帳'}`}
+                    aria-label={`編輯 ${n.title || '備忘錄'}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <ImageThumbStrip images={images} label={n.title || '手帳'} />
+                <ImageThumbStrip images={images} label={n.title || '備忘錄'} />
                 {n.note && (
                   <p className="whitespace-pre-line text-xs leading-relaxed text-ink-700">{n.note}</p>
                 )}
@@ -401,6 +414,9 @@ export function NotebookPage({
           })}
         </div>
       )}
+
+      {/* 打包清單 */}
+      {subTab === 'packing' && <PackingPage activeTrip={activeTrip} {...packing} />}
 
       {/* 購物清單 */}
       {subTab === 'shopping' && (

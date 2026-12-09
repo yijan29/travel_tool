@@ -5,7 +5,7 @@ import { useTripOwner } from '../hooks/useTripOwner';
 import type { ChecklistCategory, ChecklistItem, TripItem } from '../types/travel';
 import { joinNames, parseNames } from '../utils/split';
 
-interface PackingPageProps {
+export interface PackingPageProps {
   activeTrip: TripItem;
   checklist: ChecklistItem[];
   onCreateChecklist: (item: Omit<ChecklistItem, 'id' | 'trip_id'>) => Promise<void>;
@@ -41,7 +41,7 @@ export function PackingPage({
   const [newCategory, setNewCategory] = useState<ChecklistCategory>('證件金錢');
   const [newNote, setNewNote] = useState('');
 
-  // 看誰的清單：預設是這支手機選的「我是誰」，和手帳、個人記帳共用
+  // 看誰的清單：預設是這支手機選的「我是誰」，和備忘錄、個人記帳共用
   const [me, setMe] = useTripOwner(activeTrip.id);
   const person = members.includes(me) ? me : (members[0] ?? '');
 

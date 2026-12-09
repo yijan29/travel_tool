@@ -1,23 +1,15 @@
-import { useState } from 'react';
-import { CheckSquare, Languages, Wallet } from 'lucide-react';
+import { Languages, Wallet } from 'lucide-react';
 import { PhraseCards } from '../components/PhraseCards';
 import type { NoteDraft } from '../components/NoteFormModal';
-import type {
-  AccommodationItem,
-  ChecklistItem,
-  ExpenseItem,
-  NoteItem,
-  TripItem,
-} from '../types/travel';
+import { useRememberedTab } from '../hooks/useRememberedTab';
+import type { AccommodationItem, ExpenseItem, NoteItem, TripItem } from '../types/travel';
 import { BudgetPage } from './BudgetPage';
-import { PackingPage } from './PackingPage';
 
-type ToolTab = 'phrase' | 'budget' | 'packing';
+type ToolTab = 'phrase' | 'budget';
 
 const TOOL_TABS: { key: ToolTab; label: string; icon: typeof Languages }[] = [
   { key: 'phrase', label: '會話卡', icon: Languages },
   { key: 'budget', label: '記帳', icon: Wallet },
-  { key: 'packing', label: '打包清單', icon: CheckSquare },
 ];
 
 interface ToolsPageProps {
@@ -26,7 +18,6 @@ interface ToolsPageProps {
   accommodations: AccommodationItem[];
   phrases: NoteItem[];
   expenses: ExpenseItem[];
-  checklist: ChecklistItem[];
   onCreateNote: (draft: NoteDraft) => Promise<void>;
   onUpdateNote: (item: NoteItem) => Promise<void>;
   onDeleteNote: (id: string) => Promise<void>;
@@ -34,16 +25,12 @@ interface ToolsPageProps {
   onCreateExpense: (item: Omit<ExpenseItem, 'id' | 'trip_id'>) => Promise<void>;
   onUpdateExpense: (item: ExpenseItem) => Promise<void>;
   onDeleteExpense: (id: string) => Promise<void>;
-  onCreateChecklist: (item: Omit<ChecklistItem, 'id' | 'trip_id'>) => Promise<void>;
-  onToggleChecklist: (item: ChecklistItem) => Promise<void>;
-  onToggleChecklistMember: (item: ChecklistItem, name: string) => Promise<void>;
-  onDeleteChecklist: (id: string) => Promise<void>;
   onUpdateTrip: (trip: TripItem) => Promise<void>;
 }
 
-/** 小工具：會話卡（含住宿地址）、記帳（個人／分帳）、打包清單 */
+/** 小工具：會話卡（含住宿地址）、記帳（個人／分帳）；記住上次開的是哪一個 */
 export function ToolsPage(props: ToolsPageProps) {
-  const [tab, setTab] = useState<ToolTab>('phrase');
+  const [tab, setTab] = useRememberedTab<ToolTab>('tools', ['phrase', 'budget'], 'phrase');
   const { activeTrip } = props;
 
   return (
@@ -51,7 +38,7 @@ export function ToolsPage(props: ToolsPageProps) {
       <div
         role="tablist"
         aria-label="小工具"
-        className="grid grid-cols-3 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold"
+        className="grid grid-cols-2 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold"
       >
         {TOOL_TABS.map(({ key, label, icon: Icon }) => (
           <button
@@ -91,18 +78,6 @@ export function ToolsPage(props: ToolsPageProps) {
           onUpdate={props.onUpdateExpense}
           onDelete={props.onDeleteExpense}
           onUpdateTrip={props.onUpdateTrip}
-        />
-      )}
-
-      {tab === 'packing' && (
-        <PackingPage
-          activeTrip={activeTrip}
-          checklist={props.checklist}
-          onCreateChecklist={props.onCreateChecklist}
-          onToggleChecklist={props.onToggleChecklist}
-          onToggleChecklistMember={props.onToggleChecklistMember}
-          onUpdateTrip={props.onUpdateTrip}
-          onDeleteChecklist={props.onDeleteChecklist}
         />
       )}
     </div>

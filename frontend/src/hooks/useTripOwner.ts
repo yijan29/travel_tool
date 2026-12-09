@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** 這支手機選的「我是誰」，每趟旅程各記一份；手帳和個人記帳共用 */
+/** 這支手機選的「我是誰」，每趟旅程各記一份；備忘錄和個人記帳共用 */
 const ownerStorageKey = (tripId: string) => `travel-notebook-owner:${tripId}`;
 
 function loadOwner(tripId: string): string {

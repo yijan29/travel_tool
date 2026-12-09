@@ -33,8 +33,8 @@ import { checkForAppUpdate } from './utils/pwaUpdate';
 const TAB_TITLES: Record<TabKey, string> = {
   itinerary: '行程、交通與住宿',
   map: '地圖與景點探索池',
-  tools: '會話卡、記帳與打包清單',
-  notebook: '手帳與購物清單',
+  tools: '會話卡與記帳',
+  notebook: '備忘錄、購物與打包清單',
 };
 
 export function App() {
@@ -334,7 +334,6 @@ export function App() {
             accommodations={activeAccommodations}
             phrases={activeNotes.filter((n) => n.type === 'phrase')}
             expenses={activeExpenses}
-            checklist={activeChecklist}
             onCreateNote={createNote}
             onUpdateNote={updateNote}
             onDeleteNote={deleteNote}
@@ -342,10 +341,6 @@ export function App() {
             onCreateExpense={createExpense}
             onUpdateExpense={updateExpense}
             onDeleteExpense={deleteExpense}
-            onCreateChecklist={createChecklistItem}
-            onToggleChecklist={toggleChecklistItem}
-            onToggleChecklistMember={toggleChecklistMember}
-            onDeleteChecklist={deleteChecklistItem}
             onUpdateTrip={updateTrip}
           />
         )}
@@ -359,6 +354,14 @@ export function App() {
             onReorder={updateNotesBatch}
             onDelete={deleteNote}
             onUploadImage={uploadNoteImage}
+            packing={{
+              checklist: activeChecklist,
+              onCreateChecklist: createChecklistItem,
+              onToggleChecklist: toggleChecklistItem,
+              onToggleChecklistMember: toggleChecklistMember,
+              onUpdateTrip: updateTrip,
+              onDeleteChecklist: deleteChecklistItem,
+            }}
           />
         )}
 

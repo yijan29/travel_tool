@@ -97,7 +97,7 @@ export function loadCachedBootstrap(): TravelBootstrapData | null {
     ) {
       return null;
     }
-    // 手帳是後來加的，舊快取沒有 notes
+    // 備忘錄是後來加的，舊快取沒有 notes
     if (!Array.isArray(parsed.notes)) parsed.notes = [];
     return parsed;
   } catch {

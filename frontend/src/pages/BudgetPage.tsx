@@ -82,7 +82,7 @@ export function BudgetPage({
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
   const [book, setBook] = useState<Book>('split');
   const [formBook, setFormBook] = useState<Book>('personal');
-  // 個人記帳看的是「我」的；和手帳共用同一個「我是誰」
+  // 個人記帳看的是「我」的；和備忘錄共用同一個「我是誰」
   const [me, setMe] = useTripOwner(activeTrip.id);
   const currentMe = members.includes(me) ? me : (members[0] ?? '');
   const [paidBy, setPaidBy] = useState('');

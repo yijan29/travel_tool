@@ -7,7 +7,7 @@ import { normalizeUrl, splitLinks } from '../utils/links';
 export const PHRASE_CATEGORIES: PhraseCategory[] = ['餐廳', '交通', '購物', '住宿', '緊急', '其他'];
 export const SHOPPING_PRIORITIES: ShoppingPriority[] = ['必買', '有看到再買'];
 
-/** 手帳一則、購物清單最多幾張圖 */
+/** 備忘錄一則、購物清單最多幾張圖 */
 export const NOTE_MAX_IMAGES = 5;
 
 export type NoteDraft = Omit<NoteItem, 'id' | 'trip_id' | 'created_at'>;
@@ -17,7 +17,7 @@ export type NoteFormKind = 'phrase' | 'entry' | 'shopping';
 
 const MODAL_TITLES: Record<NoteFormKind, [string, string]> = {
   phrase: ['新增句子或單字', '編輯句子'],
-  entry: ['新增手帳', '編輯手帳'],
+  entry: ['新增備忘錄', '編輯備忘錄'],
   shopping: ['新增購物清單', '編輯購物清單'],
 };
 

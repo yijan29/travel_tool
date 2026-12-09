@@ -104,11 +104,11 @@ my-travel-pwa/
 * `packed_by`：已帶好這項的旅伴，逗號分隔（例：`小明,小華`），旅伴名單沿用 `Trips.members`，和記帳共用。旅程有旅伴時以這欄為準，每人各自勾選；沒有旅伴時沿用 `is_packed` 單一勾選。
 * 勾選時前端只送 `{ id, packed_toggle_name, packed_toggle_value }`，由 GAS 在鎖內讀出目前名單再加減一人，兩人同時勾同一項不會互相蓋掉。`packed_by` 欄位第一次勾選時自動補上表頭。
 
-### 4-1. `Notes`（手帳：會話卡／圖片／文章／想買的）
+### 4-1. `Notes`（備忘錄：會話卡／圖片／文章／想買的）
 * 欄位：`id`, **`trip_id`**, `type`（phrase / image / link / shopping）, `title`, `local_text`, `pronunciation`, `category`, `url`, `image_url`, `note`, `place`, `price`, `currency`, `is_done`, `created_at`, `owner`。
-* `owner`：這是誰的手帳（旅伴名字），空白＝大家共用。手帳頁上方的「誰的手帳」下拉選單切換要看哪一份，選擇只記在這支手機；新增的項目會歸到目前選的人。任何能打開這趟旅程的人都能切換查看，不是私人資料。
+* `owner`：這是誰的備忘錄（旅伴名字），空白＝大家共用。備忘錄頁上方的「誰的備忘錄」下拉選單切換要看哪一份，選擇只記在這支手機；新增的項目會歸到目前選的人。任何能打開這趟旅程的人都能切換查看，不是私人資料。
 * 四種內容共用一張表：會話卡用 `title`（中文）＋`local_text`（當地語言）＋`pronunciation`＋`category`；圖片用 `image_url`＋`title`（說明）；文章用 `url`＋`title`＋`note`；想買的用 `title`（品名）＋`place`＋`price`/`currency`＋`image_url`＋`is_done`（已買）。
-* 舊版試算表沒有這張表時，GAS 第一次寫入會自動建立並補上表頭。手帳圖片上傳到 Drive 的 `{tripId}/Notes` 資料夾；刪除手帳項目不會刪掉 Drive 裡的圖檔。
+* 舊版試算表沒有這張表時，GAS 第一次寫入會自動建立並補上表頭。備忘錄圖片上傳到 Drive 的 `{tripId}/Notes` 資料夾；刪除備忘錄項目不會刪掉 Drive 裡的圖檔。
 
 ### 5. `POI_Pool`（爬蟲景點池同步表，可選）
 * 欄位：`id`, `name`, `local_name`, `english_name`, `category`（景點/餐廳/飲料/購物/飯店/交通/其他）, `city_or_area`, `country_code`, `summary`, `recommended_items`, `estimated_stay_minutes`, `lat`, `lng`, `mention_count`, `google_maps_url`。

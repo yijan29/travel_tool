@@ -10,7 +10,7 @@ const NAV_ITEMS: { key: TabKey; label: string; icon: typeof CalendarDays }[] = [
   { key: 'itinerary', label: '行程', icon: CalendarDays },
   { key: 'map', label: '地圖', icon: MapPin },
   { key: 'tools', label: '小工具', icon: Wrench },
-  { key: 'notebook', label: '手帳', icon: NotebookPen },
+  { key: 'notebook', label: '備忘錄', icon: NotebookPen },
 ];
 
 export function BottomNav({ activeTab, onChange }: BottomNavProps) {

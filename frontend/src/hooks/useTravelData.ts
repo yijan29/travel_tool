@@ -102,7 +102,7 @@ function toItineraryRow(item: ItineraryItem): Record<string, unknown> {
   return { ...item, images: (item.images ?? []).join('\n') };
 }
 
-/** 手帳圖片也是一格、換行分隔 */
+/** 備忘錄圖片也是一格、換行分隔 */
 function toNoteRow(item: NoteItem): Record<string, unknown> {
   return { ...item, images: (item.images ?? []).join('\n'), sort_order: item.sort_order ?? '' };
 }
@@ -802,7 +802,7 @@ export function useTravelData() {
     [data, persist, showToast, syncMutation]
   );
 
-  // --- Notes（手帳）CRUD ---
+  // --- Notes（會話卡、備忘錄、購物清單）CRUD ---
   const createNote = useCallback(
     async (item: Omit<NoteItem, 'id' | 'trip_id' | 'created_at'>) => {
       const created: NoteItem = {
@@ -812,7 +812,7 @@ export function useTravelData() {
         created_at: new Date().toISOString(),
       };
       persist({ ...data, notes: [...(data.notes ?? []), created] });
-      showToast('已加入手帳');
+      showToast('已新增');
       await syncMutation('Notes', 'create', toNoteRow(created));
     },
     [activeTrip.id, data, persist, showToast, syncMutation]
@@ -844,14 +844,14 @@ export function useTravelData() {
   const deleteNote = useCallback(
     async (id: string) => {
       persist({ ...data, notes: (data.notes ?? []).filter((n) => n.id !== id) });
-      showToast('已從手帳移除');
+      showToast('已刪除');
       await syncMutation('Notes', 'delete', { id });
     },
     [data, persist, showToast, syncMutation]
   );
 
   /**
-   * 圖片上傳（手帳、住宿共用）：壓縮後上傳到 Drive 的 {tripId}/{folder} 資料夾，回傳縮圖網址。
+   * 圖片上傳（備忘錄、住宿共用）：壓縮後上傳到 Drive 的 {tripId}/{folder} 資料夾，回傳縮圖網址。
    * 示範模式（沒接 GAS）只回傳壓縮後的本機圖片。
    */
   const uploadImage = useCallback(
