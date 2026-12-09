@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { CheckSquare, Plus, Square, Trash2, Users } from 'lucide-react';
-import { TripMembersEditor } from '../components/TripMembersEditor';
+import { CheckSquare, Plus, Square, Trash2 } from 'lucide-react';
 import { useTripOwner } from '../hooks/useTripOwner';
 import type { ChecklistCategory, ChecklistItem, TripItem } from '../types/travel';
-import { joinNames, parseNames } from '../utils/split';
+import { parseNames } from '../utils/split';
 
 export interface PackingPageProps {
   activeTrip: TripItem;
@@ -23,13 +22,22 @@ const CHECKLIST_CATEGORIES: ChecklistCategory[] = [
   '其他',
 ];
 
+/** P 的清單＝P 自己列的＋大家都要帶的（owner 空白）；沒有旅伴時就是整份清單 */
+function itemsFor(checklist: ChecklistItem[], name: string, hasMembers: boolean): ChecklistItem[] {
+  return hasMembers ? checklist.filter((c) => !c.owner || c.owner === name) : checklist;
+}
+
+/** 自己的項目看 is_packed；大家都要帶的看 packed_by 裡有沒有這個人 */
+function isDoneFor(item: ChecklistItem, name: string, hasMembers: boolean): boolean {
+  return !hasMembers || item.owner ? item.is_packed : parseNames(item.packed_by).includes(name);
+}
+
 export function PackingPage({
   activeTrip,
   checklist,
   onCreateChecklist,
   onToggleChecklist,
   onToggleChecklistMember,
-  onUpdateTrip,
   onDeleteChecklist,
 }: PackingPageProps) {
   // 旅伴名單和記帳頁共用旅程的 members 欄位
@@ -41,34 +49,12 @@ export function PackingPage({
   const [newCategory, setNewCategory] = useState<ChecklistCategory>('證件金錢');
   const [newNote, setNewNote] = useState('');
 
-  // 看誰的清單：預設是這支手機選的「我是誰」，和備忘錄、個人記帳共用
-  const [me, setMe] = useTripOwner(activeTrip.id);
+  // 看誰的清單：這支手機選的「我是誰」，在備忘錄頁上方的「我是」選單切換，和備忘錄、個人記帳共用
+  const [me] = useTripOwner(activeTrip.id);
   const person = members.includes(me) ? me : (members[0] ?? '');
 
-  /** P 的清單＝P 自己列的＋大家都要帶的（owner 空白） */
-  const itemsFor = (name: string) =>
-    hasMembers ? checklist.filter((c) => !c.owner || c.owner === name) : checklist;
-
-  /** 自己的項目看 is_packed；大家都要帶的看 packed_by 裡有沒有這個人 */
-  const isDoneFor = (item: ChecklistItem, name: string): boolean =>
-    !hasMembers || item.owner ? item.is_packed : parseNames(item.packed_by).includes(name);
-
-  const visibleItems = itemsFor(person);
-  const isItemDone = (item: ChecklistItem) => isDoneFor(item, person);
-  const packedCount = visibleItems.filter(isItemDone).length;
-  const progressPct =
-    visibleItems.length > 0 ? Math.round((packedCount / visibleItems.length) * 100) : 0;
-
-  const memberProgress = members.map((name) => {
-    const items = itemsFor(name);
-    const done = items.filter((c) => isDoneFor(c, name)).length;
-    return {
-      name,
-      done,
-      total: items.length,
-      pct: items.length > 0 ? Math.round((done / items.length) * 100) : 0,
-    };
-  });
+  const visibleItems = itemsFor(checklist, person, hasMembers);
+  const isItemDone = (item: ChecklistItem) => isDoneFor(item, person, hasMembers);
 
   const toggleItem = (item: ChecklistItem) => {
     if (hasMembers && !item.owner) void onToggleChecklistMember(item, person);
@@ -77,10 +63,6 @@ export function PackingPage({
 
   // 新增到「只有我」或「大家都要帶」
   const [forEveryone, setForEveryone] = useState(false);
-
-  const saveMembers = (next: string[]) => {
-    void onUpdateTrip({ ...activeTrip, members: joinNames(next) });
-  };
 
   const groupedChecklist = useMemo(() => {
     return CHECKLIST_CATEGORIES.map((category) => ({
@@ -107,68 +89,6 @@ export function PackingPage({
   return (
     <div className="space-y-4">
         <div className="space-y-4">
-          {/* 選要看誰的清單 */}
-          {hasMembers && (
-            <div role="tablist" aria-label="誰的打包清單" className="no-scrollbar flex gap-1.5 overflow-x-auto">
-              {memberProgress.map(({ name, done, total, pct }) => (
-                <button
-                  key={name}
-                  type="button"
-                  role="tab"
-                  aria-selected={person === name}
-                  onClick={() => setMe(name)}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
-                    person === name
-                      ? 'border-brand-700 bg-brand-700 text-white'
-                      : 'border-ink-200 bg-white text-ink-600'
-                  }`}
-                >
-                  {name}
-                  <span
-                    className={`ml-1.5 font-mono text-[11px] ${
-                      person === name ? 'text-brand-100' : pct === 100 && total > 0 ? 'text-emerald-600' : 'text-ink-400'
-                    }`}
-                  >
-                    {done}/{total}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Progress Card */}
-          <div className="space-y-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm font-bold text-ink-900">
-                  {hasMembers ? `${person} 的打包進度` : '打包完成度'}
-                </span>
-                <span className="font-mono text-xs font-bold text-brand-700">
-                  {packedCount} / {visibleItems.length} ({progressPct}%)
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-ink-100">
-                <div
-                  className="h-full rounded-full bg-brand-600 transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t border-dashed border-ink-200 pt-3">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-500">
-                <Users className="h-3.5 w-3.5" />
-                旅伴（和記帳共用同一份名單）
-              </p>
-              <TripMembersEditor members={members} onChange={saveMembers} />
-              {!hasMembers && (
-                <p className="text-xs text-ink-500">
-                  加入旅伴後，每個人都有自己的清單，可以各自列要帶的東西。
-                </p>
-              )}
-            </div>
-          </div>
-
           {/* Quick Add Bar */}
           <form
             onSubmit={handleAddChecklist}

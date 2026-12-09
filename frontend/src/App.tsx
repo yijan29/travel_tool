@@ -26,14 +26,16 @@ import { useTravelData } from './hooks/useTravelData';
 import { ItineraryPage } from './pages/ItineraryPage';
 import { MapPoiPage } from './pages/MapPoiPage';
 import { NotebookPage } from './pages/NotebookPage';
-import { ToolsPage } from './pages/ToolsPage';
+import { BudgetPage } from './pages/BudgetPage';
+import { PhraseCards } from './components/PhraseCards';
 import type { TabKey } from './types/travel';
 import { checkForAppUpdate } from './utils/pwaUpdate';
 
 const TAB_TITLES: Record<TabKey, string> = {
   itinerary: '行程、交通與住宿',
   map: '地圖與景點探索池',
-  tools: '會話卡與記帳',
+  phrases: '會話卡與住宿地址',
+  budget: '個人記帳與分帳',
   notebook: '備忘錄、購物與打包清單',
 };
 
@@ -327,20 +329,26 @@ export function App() {
           />
         )}
 
-        {activeTab === 'tools' && (
-          <ToolsPage
+        {activeTab === 'phrases' && (
+          <PhraseCards
             activeTrip={activeTrip}
-            selectedDay={selectedDay}
-            accommodations={activeAccommodations}
             phrases={activeNotes.filter((n) => n.type === 'phrase')}
+            accommodations={activeAccommodations}
+            onCreate={createNote}
+            onUpdate={updateNote}
+            onDelete={deleteNote}
+            onUploadImage={uploadNoteImage}
+          />
+        )}
+
+        {activeTab === 'budget' && (
+          <BudgetPage
+            activeTrip={activeTrip}
             expenses={activeExpenses}
-            onCreateNote={createNote}
-            onUpdateNote={updateNote}
-            onDeleteNote={deleteNote}
-            onUploadNoteImage={uploadNoteImage}
-            onCreateExpense={createExpense}
-            onUpdateExpense={updateExpense}
-            onDeleteExpense={deleteExpense}
+            selectedDay={selectedDay}
+            onCreate={createExpense}
+            onUpdate={updateExpense}
+            onDelete={deleteExpense}
             onUpdateTrip={updateTrip}
           />
         )}

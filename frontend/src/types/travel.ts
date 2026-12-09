@@ -108,7 +108,7 @@ export interface ChecklistItem {
 
 /**
  * 備忘錄的內容種類
- * - phrase：會話卡（放在「小工具」分頁）
+ * - phrase：會話卡（放在「會話卡」分頁）
  * - entry：備忘錄一則（多張圖片＋連結＋備註＋地點）
  * - shopping：購物清單
  * - image / link：舊版的圖片、文章，畫面上一律當成 entry 顯示，編輯存檔後轉成 entry
@@ -204,4 +204,4 @@ export type SheetName =
   | 'Checklist'
   | 'Notes';
 export type CrudAction = 'create' | 'update' | 'delete';
-export type TabKey = 'itinerary' | 'map' | 'tools' | 'notebook';
+export type TabKey = 'itinerary' | 'map' | 'phrases' | 'budget' | 'notebook';

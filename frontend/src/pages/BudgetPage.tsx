@@ -20,6 +20,7 @@ import type {
   TripItem,
 } from '../types/travel';
 import { computeSettlement, joinNames, parseNames } from '../utils/split';
+import { useRememberedTab } from '../hooks/useRememberedTab';
 
 interface BudgetPageProps {
   activeTrip: TripItem;
@@ -80,7 +81,8 @@ export function BudgetPage({
   onUpdateTrip,
 }: BudgetPageProps) {
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
-  const [book, setBook] = useState<Book>('split');
+  // 記住上次看的是分帳還是個人記帳（存在這支手機）
+  const [book, setBook] = useRememberedTab<Book>('budget', ['split', 'personal'], 'split');
   const [formBook, setFormBook] = useState<Book>('personal');
   // 個人記帳看的是「我」的；和備忘錄共用同一個「我是誰」
   const [me, setMe] = useTripOwner(activeTrip.id);
