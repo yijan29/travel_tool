@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BedDouble, Check, Copy, Maximize2, Pencil, Plus, Volume2, X } from 'lucide-react';
+import { BedDouble, Check, Copy, Maximize2, Pencil, Plus, Square, Volume2, X } from 'lucide-react';
 import type { AccommodationItem, NoteItem, TripItem } from '../types/travel';
+import { useSpeech } from '../hooks/useSpeech';
 import { DriverCardModal } from './DriverCardModal';
 import { NoteFormModal, PHRASE_CATEGORIES, type NoteDraft } from './NoteFormModal';
 
@@ -36,13 +37,30 @@ const SPEECH_LANG: Record<string, string> = {
   ph: 'fil-PH',
 };
 
-function speak(text: string, lang: string | undefined) {
-  if (!('speechSynthesis' in window) || !text) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  if (lang) utter.lang = lang;
-  utter.rate = 0.85;
-  window.speechSynthesis.speak(utter);
+/** 喇叭按鈕外圈的朗讀進度環 */
+function ProgressRing({ progress }: { progress: number }) {
+  const radius = 18;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      aria-hidden
+      className="pointer-events-none absolute -inset-[7px] h-[calc(100%+14px)] w-[calc(100%+14px)] -rotate-90"
+    >
+      <circle cx="20" cy="20" r={radius} fill="none" strokeWidth="3" className="stroke-brand-100" />
+      <circle
+        cx="20"
+        cy="20"
+        r={radius}
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - progress)}
+        className="stroke-brand-600"
+      />
+    </svg>
+  );
 }
 
 /** 大字模式依句子長短調整字級，盡量一個畫面放得下 */
@@ -73,6 +91,7 @@ export function PhraseCards({
   // 韓文要在空格處換行，不要把一個詞拆兩半（日文、中文沒空格，維持逐字換行）
   const wordBreak = speechLang === 'ko-KR' ? 'break-keep' : '';
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const speech = useSpeech();
 
   const sorted = useMemo(
     () => [...phrases].sort((a, b) => a.created_at.localeCompare(b.created_at)),
@@ -209,11 +228,20 @@ export function PhraseCards({
               {canSpeak && (
                 <button
                   type="button"
-                  onClick={() => speak(p.local_text, speechLang)}
-                  className="rounded-full border-2 border-ink-900 p-1.5 text-ink-900 hover:bg-ink-100"
-                  aria-label={`唸出來：${p.local_text}`}
+                  onClick={() => speech.toggle(p.id, p.local_text, speechLang)}
+                  className="relative rounded-full border-2 border-ink-900 p-1.5 text-ink-900 hover:bg-ink-100"
+                  aria-label={
+                    speech.speakingKey === p.id ? `停止朗讀：${p.local_text}` : `唸出來：${p.local_text}`
+                  }
                 >
-                  <Volume2 className="h-4 w-4" />
+                  {speech.speakingKey === p.id ? (
+                    <>
+                      <Square className="h-4 w-4 fill-current" />
+                      <ProgressRing progress={speech.progress} />
+                    </>
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
                 </button>
               )}
               <button
@@ -244,7 +272,10 @@ export function PhraseCards({
           role="dialog"
           aria-modal="true"
           aria-label="大字會話卡"
-          onClick={() => setBigPhrase(null)}
+          onClick={() => {
+            speech.stop();
+            setBigPhrase(null);
+          }}
           className="fixed inset-0 z-50 flex flex-col bg-white"
         >
           <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] text-xs text-ink-500">
@@ -272,12 +303,31 @@ export function PhraseCards({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                speak(bigPhrase.local_text, speechLang);
+                speech.toggle(`big-${bigPhrase.id}`, bigPhrase.local_text, speechLang);
               }}
-              className="mx-6 mb-[max(1.5rem,env(safe-area-inset-bottom))] inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink-900 bg-brand-700 py-3.5 text-base font-black text-white shadow-xs"
+              className="relative mx-6 mb-[max(1.5rem,env(safe-area-inset-bottom))] inline-flex items-center justify-center gap-2 overflow-hidden rounded-full border-2 border-ink-900 bg-brand-700 py-3.5 text-base font-black text-white shadow-xs"
             >
-              <Volume2 className="h-5 w-5" />
-              唸出來
+              {/* 朗讀進度：深色由左往右填滿 */}
+              {speech.speakingKey === `big-${bigPhrase.id}` && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 bg-brand-900"
+                  style={{ width: `${speech.progress * 100}%` }}
+                />
+              )}
+              <span className="relative inline-flex items-center gap-2">
+                {speech.speakingKey === `big-${bigPhrase.id}` ? (
+                  <>
+                    <Square className="h-5 w-5 fill-current" />
+                    停止
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-5 w-5" />
+                    唸出來
+                  </>
+                )}
+              </span>
             </button>
           )}
         </div>
