@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -16,31 +16,25 @@ import {
 } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { LockScreen } from './components/LockScreen';
-import { PhotoUploadModal } from './components/PhotoUploadModal';
 import { PostcardHero } from './components/PostcardHero';
 import { ShareTripModal } from './components/ShareTripModal';
 import {
   getCountryFlag,
   TripManagerModal,
 } from './components/TripManagerModal';
-import { useDayPhotos } from './hooks/useDayPhotos';
 import { useTravelData } from './hooks/useTravelData';
-import { AccommodationsPage } from './pages/AccommodationsPage';
-import { BudgetPage } from './pages/BudgetPage';
 import { ItineraryPage } from './pages/ItineraryPage';
 import { MapPoiPage } from './pages/MapPoiPage';
 import { NotebookPage } from './pages/NotebookPage';
-import { PackingAndPhotosPage } from './pages/PackingAndPhotosPage';
+import { ToolsPage } from './pages/ToolsPage';
 import type { TabKey } from './types/travel';
 import { checkForAppUpdate } from './utils/pwaUpdate';
 
 const TAB_TITLES: Record<TabKey, string> = {
-  itinerary: '行程與交通時間軸',
+  itinerary: '行程、交通與住宿',
   map: '地圖與景點探索池',
-  stays: '住宿與司機大字卡',
-  budget: '背包客預算記帳',
-  notebook: '會話卡、圖片、文章與購物清單',
-  packing: '行前打包與每日相簿',
+  tools: '會話卡、記帳與打包清單',
+  notebook: '手帳與購物清單',
 };
 
 export function App() {
@@ -48,7 +42,6 @@ export function App() {
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [tripModalOpen, setTripModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [uploadModalTargetId, setUploadModalTargetId] = useState<string | null>(null);
   const [persistentError, setPersistentError] = useState<string | null>(null);
   const [copiedBannerError, setCopiedBannerError] = useState(false);
 
@@ -62,14 +55,12 @@ export function App() {
     activeChecklist,
     pois,
     authState,
-    passcode,
     authError,
     isUnlocking,
     syncMode,
     isSyncing,
     pendingCount,
     toast,
-    showToast,
     selectTrip,
     createTrip,
     updateTrip,
@@ -78,7 +69,6 @@ export function App() {
     enterGuestDemo,
     openLockScreen,
     lockAndLogout,
-    handleUnauthorized,
     syncFromCloud,
     createItinerary,
     updateItinerary,
@@ -103,23 +93,6 @@ export function App() {
     uploadItineraryImage,
   } = useTravelData();
 
-  const {
-    photos: dayPhotos,
-    loadingPhotos,
-    uploadingPhoto,
-    refreshPhotos,
-    uploadPhoto,
-    deletePhoto,
-  } = useDayPhotos({
-    tripId: activeTrip.id,
-    selectedDay,
-    authState,
-    passcode,
-    onUnauthorized: handleUnauthorized,
-    onNotify: showToast,
-    onError: (msg) => setPersistentError(msg),
-  });
-
   const handleSelectTrip = (tripId: string) => {
     selectTrip(tripId);
     setSelectedDay(1);
@@ -138,16 +111,6 @@ export function App() {
     } catch {
       // ignore
     }
-  };
-
-  const selectedDayItinerary = useMemo(() => {
-    return activeItinerary
-      .filter((it) => it.day_num === selectedDay)
-      .sort((a, b) => a.time_slot.localeCompare(b.time_slot));
-  }, [activeItinerary, selectedDay]);
-
-  const handleOpenPhotoUpload = (itineraryId?: string) => {
-    setUploadModalTargetId(itineraryId ?? '');
   };
 
   if (authState === 'locked') {
@@ -337,18 +300,18 @@ export function App() {
             activeTrip={activeTrip}
             items={activeItinerary}
             accommodations={activeAccommodations}
-            dayPhotos={dayPhotos}
-            loadingPhotos={loadingPhotos}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             onChangeTripTimeZone={handleChangeTripTimeZone}
-            onOpenPhotoUpload={handleOpenPhotoUpload}
-            onDeletePhoto={deletePhoto}
             onCreate={createItinerary}
             onUpdate={updateItinerary}
             onReorder={updateItineraryBatch}
             onUploadImage={uploadItineraryImage}
             onDelete={deleteItinerary}
+            onCreateStay={createAccommodation}
+            onUpdateStay={updateAccommodation}
+            onDeleteStay={deleteAccommodation}
+            onUploadStayImage={uploadStayImage}
           />
         )}
 
@@ -363,24 +326,25 @@ export function App() {
           />
         )}
 
-        {activeTab === 'stays' && (
-          <AccommodationsPage
-            accommodations={activeAccommodations}
-            onCreate={createAccommodation}
-            onUpdate={updateAccommodation}
-            onDelete={deleteAccommodation}
-            onUploadImage={uploadStayImage}
-          />
-        )}
-
-        {activeTab === 'budget' && (
-          <BudgetPage
+        {activeTab === 'tools' && (
+          <ToolsPage
             activeTrip={activeTrip}
-            expenses={activeExpenses}
             selectedDay={selectedDay}
-            onCreate={createExpense}
-            onUpdate={updateExpense}
-            onDelete={deleteExpense}
+            accommodations={activeAccommodations}
+            phrases={activeNotes.filter((n) => n.type === 'phrase')}
+            expenses={activeExpenses}
+            checklist={activeChecklist}
+            onCreateNote={createNote}
+            onUpdateNote={updateNote}
+            onDeleteNote={deleteNote}
+            onUploadNoteImage={uploadNoteImage}
+            onCreateExpense={createExpense}
+            onUpdateExpense={updateExpense}
+            onDeleteExpense={deleteExpense}
+            onCreateChecklist={createChecklistItem}
+            onToggleChecklist={toggleChecklistItem}
+            onToggleChecklistMember={toggleChecklistMember}
+            onDeleteChecklist={deleteChecklistItem}
             onUpdateTrip={updateTrip}
           />
         )}
@@ -388,7 +352,7 @@ export function App() {
         {activeTab === 'notebook' && (
           <NotebookPage
             activeTrip={activeTrip}
-            notes={activeNotes}
+            notes={activeNotes.filter((n) => n.type !== 'phrase')}
             onCreate={createNote}
             onUpdate={updateNote}
             onDelete={deleteNote}
@@ -396,28 +360,6 @@ export function App() {
           />
         )}
 
-        {activeTab === 'packing' && (
-          <PackingAndPhotosPage
-            activeTrip={activeTrip}
-            checklist={activeChecklist}
-            itinerary={activeItinerary}
-            accommodations={activeAccommodations}
-            expenses={activeExpenses}
-            dayPhotos={dayPhotos}
-            loadingPhotos={loadingPhotos}
-            selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
-            onRefreshPhotos={() => refreshPhotos(false)}
-            onOpenPhotoUpload={handleOpenPhotoUpload}
-            onDeletePhoto={deletePhoto}
-            onCreateChecklist={createChecklistItem}
-            onToggleChecklist={toggleChecklistItem}
-            onToggleChecklistMember={toggleChecklistMember}
-            onUpdateTrip={updateTrip}
-            onDeleteChecklist={deleteChecklistItem}
-            onNotify={showToast}
-          />
-        )}
       </main>
 
       {/* Multi-Trip Manager Modal */}
@@ -447,17 +389,6 @@ export function App() {
         />
       )}
 
-      {/* Shared Photo Upload Modal */}
-      {uploadModalTargetId !== null && (
-        <PhotoUploadModal
-          dayNum={selectedDay}
-          dayItinerary={selectedDayItinerary}
-          defaultItineraryId={uploadModalTargetId}
-          uploading={uploadingPhoto}
-          onClose={() => setUploadModalTargetId(null)}
-          onUpload={uploadPhoto}
-        />
-      )}
 
       {/* Toast Notification */}
       {toast && (

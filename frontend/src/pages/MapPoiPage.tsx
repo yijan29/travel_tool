@@ -225,7 +225,7 @@ export function MapPoiPage({
     });
   };
 
-  const categories = ['全部', '景點', '餐廳', '飲料', '購物', '飯店'];
+  const categories = ['全部', '景點', '食物', '飲料', '購物', '住宿'];
 
   return (
     <div className="space-y-4">

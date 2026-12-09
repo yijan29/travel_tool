@@ -1,23 +1,34 @@
-import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, Trash2, X } from 'lucide-react';
-import type { NoteItem, NoteType, PhraseCategory } from '../types/travel';
+import { useState } from 'react';
+import { MapPin, Trash2, X } from 'lucide-react';
+import type { NoteItem, PhraseCategory, ShoppingPriority } from '../types/travel';
+import { ImagePickerField } from './ImageAttachments';
 
 export const PHRASE_CATEGORIES: PhraseCategory[] = ['餐廳', '交通', '購物', '住宿', '緊急', '其他'];
+export const SHOPPING_PRIORITIES: ShoppingPriority[] = ['必買', '有看到再買'];
+
+/** 手帳一則、購物清單最多幾張圖 */
+export const NOTE_MAX_IMAGES = 5;
 
 export type NoteDraft = Omit<NoteItem, 'id' | 'trip_id' | 'created_at'>;
 
-const MODAL_TITLES: Record<NoteType, [string, string]> = {
+/** 表單只分三種；舊的 image／link 編輯時當成 entry */
+export type NoteFormKind = 'phrase' | 'entry' | 'shopping';
+
+const MODAL_TITLES: Record<NoteFormKind, [string, string]> = {
   phrase: ['新增句子或單字', '編輯句子'],
-  image: ['新增圖片', '編輯圖片'],
-  link: ['新增文章', '編輯文章'],
-  shopping: ['新增想買的', '編輯想買的'],
+  entry: ['新增手帳', '編輯手帳'],
+  shopping: ['新增購物清單', '編輯購物清單'],
 };
 
 interface NoteFormModalProps {
-  type: NoteType;
+  kind: NoteFormKind;
   /** 編輯時帶入原本的項目；新增時為 null */
   editing: NoteItem | null;
   defaultCurrency: string;
+  /** 購物清單：已經用過的地點，給輸入框下拉建議 */
+  placeSuggestions?: string[];
+  /** 購物清單：在某個地點底下按新增時，預先帶入地點 */
+  defaultPlace?: string;
   onClose: () => void;
   onSave: (draft: NoteDraft) => Promise<void> | void;
   onDelete?: () => void;
@@ -27,19 +38,35 @@ interface NoteFormModalProps {
 const inputClass =
   'w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none';
 
-function emptyDraft(type: NoteType, currency: string): NoteDraft {
+/** 舊資料只有 image_url，一律併進 images */
+export function noteImages(item: Pick<NoteItem, 'images' | 'image_url'>): string[] {
+  const list = [...(item.images ?? [])];
+  if (item.image_url && !list.includes(item.image_url)) list.unshift(item.image_url);
+  return list;
+}
+
+/** url 欄可放多個連結，一行一個 */
+export function noteLinks(url: string): string[] {
+  return url
+    .split('\n')
+    .map((u) => u.trim())
+    .filter(Boolean);
+}
+
+function emptyDraft(kind: NoteFormKind, currency: string, place: string): NoteDraft {
   return {
-    type,
+    type: kind,
     title: '',
     local_text: '',
     pronunciation: '',
-    category: type === 'phrase' ? '其他' : '',
+    category: kind === 'phrase' ? '其他' : kind === 'shopping' ? '必買' : '',
     url: '',
     image_url: '',
+    images: [],
     note: '',
-    place: '',
+    place,
     price: 0,
-    currency: type === 'shopping' ? currency : '',
+    currency: kind === 'shopping' ? currency : '',
     is_done: false,
     owner: '',
   };
@@ -53,44 +80,43 @@ function normalizeUrl(raw: string): string {
 }
 
 export function NoteFormModal({
-  type,
+  kind,
   editing,
   defaultCurrency,
+  placeSuggestions = [],
+  defaultPlace = '',
   onClose,
   onSave,
   onDelete,
   onUploadImage,
 }: NoteFormModalProps) {
   const [draft, setDraft] = useState<NoteDraft>(() => {
-    if (!editing) return emptyDraft(type, defaultCurrency);
+    if (!editing) return emptyDraft(kind, defaultCurrency, defaultPlace);
     const { id: _id, trip_id: _trip, created_at: _created, ...rest } = editing;
-    return rest;
+    // 舊版的單張圖片併進多張圖片，存檔後就只用 images
+    return {
+      ...rest,
+      type: kind,
+      images: noteImages(editing),
+      image_url: '',
+      category:
+        kind === 'shopping' && !SHOPPING_PRIORITIES.includes(rest.category as ShoppingPriority)
+          ? '必買'
+          : rest.category,
+    };
   });
+  const [linksText, setLinksText] = useState(() => noteLinks(editing?.url ?? '').join('\n'));
   const [priceText, setPriceText] = useState(editing?.price ? String(editing.price) : '');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof NoteDraft>(key: K, value: NoteDraft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
 
-  const handlePickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploading(true);
-    setError('');
-    try {
-      set('image_url', await onUploadImage(file));
-    } catch (err) {
-      setError(`圖片上傳失敗：${err instanceof Error ? err.message : '請稍後再試'}`);
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
+    const links = noteLinks(linksText).map(normalizeUrl);
     const next: NoteDraft = {
       ...draft,
       title: draft.title.trim(),
@@ -98,75 +124,31 @@ export function NoteFormModal({
       pronunciation: draft.pronunciation.trim(),
       note: draft.note.trim(),
       place: draft.place.trim(),
-      url: normalizeUrl(draft.url),
-      image_url: draft.image_url.trim(),
+      url: kind === 'entry' ? links.join('\n') : draft.url,
       price: Number(priceText) > 0 ? Number(priceText) : 0,
     };
-    if (type === 'phrase' && !next.local_text) return setError('請填當地語言的句子');
-    if (type === 'image' && !next.image_url) return setError('請上傳圖片或貼上圖片網址');
-    if (type === 'link' && !next.url) return setError('請貼上文章網址');
-    if (type === 'shopping' && !next.title) return setError('請填品項名稱');
-    if (type === 'link' && !next.title) {
-      try {
-        next.title = new URL(next.url).hostname.replace(/^www\./, '');
-      } catch {
-        return setError('網址格式不正確');
-      }
+    if (kind === 'phrase' && !next.local_text) return setError('請填當地語言的句子');
+    if (kind === 'shopping' && !next.title) return setError('請填品項名稱');
+    if (
+      kind === 'entry' &&
+      !next.title &&
+      !next.note &&
+      links.length === 0 &&
+      (next.images ?? []).length === 0
+    ) {
+      return setError('至少放一張圖片、一個連結或寫點備註');
     }
     await onSave(next);
     onClose();
   };
 
-  // 圖片欄：上傳或貼網址，有圖就顯示預覽
-  const imageField = (label: string) => (
-    <div className="space-y-2">
-      <p className="text-xs font-bold text-ink-500">{label}</p>
-      {draft.image_url ? (
-        <div className="relative overflow-hidden rounded-xl border border-ink-200 bg-ink-100">
-          <img src={draft.image_url} alt="" className="max-h-48 w-full object-contain" />
-          <button
-            type="button"
-            onClick={() => set('image_url', '')}
-            className="absolute right-2 top-2 rounded-full bg-ink-950/70 p-1.5 text-white"
-            aria-label="移除圖片"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={uploading}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-300 py-4 text-xs font-bold text-ink-600 hover:bg-ink-50"
-        >
-          {uploading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <ImagePlus className="h-4 w-4" />
-          )}
-          {uploading ? '上傳中…' : '從手機選圖片或截圖'}
-        </button>
-      )}
-      {!draft.image_url && (
-        <input
-          type="url"
-          inputMode="url"
-          value={draft.image_url}
-          onChange={(e) => set('image_url', e.target.value)}
-          placeholder="或貼上圖片網址"
-          className={inputClass}
-        />
-      )}
-      <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePickImage} />
-    </div>
-  );
+  const placeListId = 'note-place-suggestions';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/50 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-ink-900">{MODAL_TITLES[type][editing ? 1 : 0]}</h3>
+          <h3 className="text-lg font-bold text-ink-900">{MODAL_TITLES[kind][editing ? 1 : 0]}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -178,7 +160,7 @@ export function NoteFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3 text-sm">
-          {type === 'phrase' && (
+          {kind === 'phrase' && (
             <>
               <input
                 type="text"
@@ -221,48 +203,52 @@ export function NoteFormModal({
             </>
           )}
 
-          {type === 'image' && (
+          {kind === 'entry' && (
             <>
-              {imageField('圖片 *')}
               <input
                 type="text"
                 value={draft.title}
                 onChange={(e) => set('title', e.target.value)}
-                placeholder="說明（例：地鐵路線圖）"
+                placeholder="標題（例：甘川洞散步路線）"
                 className={inputClass}
               />
-            </>
-          )}
-
-          {type === 'link' && (
-            <>
-              <input
-                type="url"
+              <ImagePickerField
+                label={`圖片（最多 ${NOTE_MAX_IMAGES} 張）`}
+                images={draft.images ?? []}
+                onChange={(next) => set('images', next)}
+                onUpload={onUploadImage}
+                onUploadingChange={setUploading}
+                max={NOTE_MAX_IMAGES}
+              />
+              <textarea
+                value={linksText}
+                onChange={(e) => setLinksText(e.target.value)}
+                placeholder="連結（一行一個，例：攻略文章、IG 貼文）"
+                rows={2}
                 inputMode="url"
-                value={draft.url}
-                onChange={(e) => set('url', e.target.value)}
-                placeholder="文章網址 *"
-                className={inputClass}
-              />
-              <input
-                type="text"
-                value={draft.title}
-                onChange={(e) => set('title', e.target.value)}
-                placeholder="標題（不填就顯示網站名稱）"
                 className={inputClass}
               />
               <textarea
                 value={draft.note}
                 onChange={(e) => set('note', e.target.value)}
-                placeholder="自己的說明（例：這篇有寫怎麼走比較不累）"
-                rows={2}
+                placeholder="備註（例：從下面坐小巴上去再走下來比較不累）"
+                rows={3}
                 className={inputClass}
               />
-              {imageField('封面圖（選填）')}
+              <label className="flex items-center gap-2 rounded-xl border border-ink-200 px-3.5 focus-within:border-brand-600">
+                <MapPin className="h-4 w-4 shrink-0 text-ink-400" />
+                <input
+                  type="text"
+                  value={draft.place}
+                  onChange={(e) => set('place', e.target.value)}
+                  placeholder="標記地點（例：甘川洞文化村）"
+                  className="min-w-0 flex-1 py-2.5 focus:outline-none"
+                />
+              </label>
             </>
           )}
 
-          {type === 'shopping' && (
+          {kind === 'shopping' && (
             <>
               <input
                 type="text"
@@ -271,13 +257,46 @@ export function NoteFormModal({
                 placeholder="品項名稱 *（例：Round Lab 防曬乳）"
                 className={inputClass}
               />
-              <input
-                type="text"
-                value={draft.place}
-                onChange={(e) => set('place', e.target.value)}
-                placeholder="在哪裡買（例：Olive Young 西面店）"
-                className={inputClass}
-              />
+              <label className="flex items-center gap-2 rounded-xl border border-ink-200 px-3.5 focus-within:border-brand-600">
+                <MapPin className="h-4 w-4 shrink-0 text-ink-400" />
+                <input
+                  type="text"
+                  list={placeListId}
+                  value={draft.place}
+                  onChange={(e) => set('place', e.target.value)}
+                  placeholder="在哪裡買（例：Olive Young 西面店）"
+                  className="min-w-0 flex-1 py-2.5 focus:outline-none"
+                />
+              </label>
+              <datalist id={placeListId}>
+                {placeSuggestions.map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+              <div
+                role="radiogroup"
+                aria-label="優先度"
+                className="grid grid-cols-2 rounded-xl bg-ink-100 p-1 text-xs font-bold"
+              >
+                {SHOPPING_PRIORITIES.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.category === p}
+                    onClick={() => set('category', p)}
+                    className={`rounded-lg py-2 transition ${
+                      draft.category === p
+                        ? p === '必買'
+                          ? 'bg-retro-red text-white shadow-xs'
+                          : 'bg-white text-ink-900 shadow-xs'
+                        : 'text-ink-500'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="number"
@@ -300,7 +319,14 @@ export function NoteFormModal({
                 placeholder="備註（選填，例：幫媽媽買兩瓶）"
                 className={inputClass}
               />
-              {imageField('圖片（選填）')}
+              <ImagePickerField
+                label={`圖片（最多 ${NOTE_MAX_IMAGES} 張）`}
+                images={draft.images ?? []}
+                onChange={(next) => set('images', next)}
+                onUpload={onUploadImage}
+                onUploadingChange={setUploading}
+                max={NOTE_MAX_IMAGES}
+              />
             </>
           )}
 
@@ -311,7 +337,7 @@ export function NoteFormModal({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm('確定從手帳刪除這一項？')) {
+                  if (window.confirm('確定刪除這一項？')) {
                     onDelete();
                     onClose();
                   }
@@ -327,7 +353,7 @@ export function NoteFormModal({
               disabled={uploading}
               className="flex-1 rounded-xl bg-brand-700 py-2.5 font-bold text-white shadow-xs hover:bg-brand-800 disabled:opacity-60"
             >
-              儲存
+              {uploading ? '圖片上傳中…' : '儲存'}
             </button>
           </div>
         </form>

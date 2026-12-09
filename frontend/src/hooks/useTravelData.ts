@@ -37,6 +37,7 @@ import {
   savePendingMutations,
   type PendingMutation,
 } from '../utils/storage';
+import { normalizeItineraryCategory } from '../utils/categories';
 import { compressImageFile } from '../utils/imageCompress';
 import { joinNames, parseNames } from '../utils/split';
 import {
@@ -96,6 +97,11 @@ function toAccommodationRow(item: AccommodationItem): Record<string, unknown> {
 
 /** 行程參考圖同樣存成一格、換行分隔 */
 function toItineraryRow(item: ItineraryItem): Record<string, unknown> {
+  return { ...item, images: (item.images ?? []).join('\n') };
+}
+
+/** 手帳圖片也是一格、換行分隔 */
+function toNoteRow(item: NoteItem): Record<string, unknown> {
   return { ...item, images: (item.images ?? []).join('\n') };
 }
 
@@ -161,7 +167,14 @@ export function useTravelData() {
 
   // Trip-scoped data views
   const activeItinerary = useMemo(
-    () => data.itinerary.filter((it) => it.trip_id === activeTrip.id),
+    () =>
+      data.itinerary
+        .filter((it) => it.trip_id === activeTrip.id)
+        // 本機快取可能還是舊分類名稱（餐廳、飯店），顯示前統一換成新名稱
+        .map((it) => {
+          const category = normalizeItineraryCategory(it.category);
+          return category === it.category ? it : { ...it, category };
+        }),
     [activeTrip.id, data.itinerary]
   );
 
@@ -786,7 +799,7 @@ export function useTravelData() {
       };
       persist({ ...data, notes: [...(data.notes ?? []), created] });
       showToast('已加入手帳');
-      await syncMutation('Notes', 'create', { ...created });
+      await syncMutation('Notes', 'create', toNoteRow(created));
     },
     [activeTrip.id, data, persist, showToast, syncMutation]
   );
@@ -797,7 +810,7 @@ export function useTravelData() {
         ...data,
         notes: (data.notes ?? []).map((n) => (n.id === item.id ? item : n)),
       });
-      await syncMutation('Notes', 'update', { ...item });
+      await syncMutation('Notes', 'update', toNoteRow(item));
     },
     [data, persist, syncMutation]
   );

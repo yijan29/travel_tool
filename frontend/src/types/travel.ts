@@ -21,10 +21,10 @@ export type ItineraryStatus = 'planned' | 'done' | 'skipped';
 
 export type ItineraryCategory =
   | '景點'
-  | '餐廳'
+  | '食物'
   | '飲料'
   | '購物'
-  | '飯店'
+  | '住宿'
   | '交通'
   | '其他';
 
@@ -102,17 +102,25 @@ export interface ChecklistItem {
   packed_by?: string;
 }
 
-/** 手帳的四種內容 */
-export type NoteType = 'phrase' | 'image' | 'link' | 'shopping';
+/**
+ * 手帳的內容種類
+ * - phrase：會話卡（放在「小工具」分頁）
+ * - entry：手帳一則（多張圖片＋連結＋備註＋地點）
+ * - shopping：購物清單
+ * - image / link：舊版的圖片、文章，畫面上一律當成 entry 顯示，編輯存檔後轉成 entry
+ */
+export type NoteType = 'phrase' | 'entry' | 'shopping' | 'image' | 'link';
 
 export type PhraseCategory = '餐廳' | '交通' | '購物' | '住宿' | '緊急' | '其他';
 
+/** 購物清單的優先度，存在 category 欄 */
+export type ShoppingPriority = '必買' | '有看到再買';
+
 /**
- * 手帳項目（試算表 Notes 表，四種內容共用欄位）
+ * 手帳項目（試算表 Notes 表，各種內容共用欄位）
  * - phrase：title 中文、local_text 當地語言、pronunciation 讀音、category 分類
- * - image：image_url 圖片、title 說明
- * - link：url 網址、title 標題、note 自己的說明、image_url 封面（選填）
- * - shopping：title 品名、place 在哪買、price/currency 價格、image_url 圖片、is_done 已買
+ * - entry：title 標題、images 圖片（最多五張）、url 連結（換行分隔可放多個）、note 備註、place 地點
+ * - shopping：title 品名、place 在哪買（分組用）、category 必買／有看到再買、images 圖片、price/currency 價格、is_done 已買
  */
 export interface NoteItem {
   id: string;
@@ -123,7 +131,10 @@ export interface NoteItem {
   pronunciation: string;
   category: string;
   url: string;
+  /** 舊版單張圖片；新資料改用 images */
   image_url: string;
+  /** 多張圖片網址；試算表裡以換行分隔存在 images 欄 */
+  images?: string[];
   note: string;
   place: string;
   price: number;
@@ -181,4 +192,4 @@ export type SheetName =
   | 'Checklist'
   | 'Notes';
 export type CrudAction = 'create' | 'update' | 'delete';
-export type TabKey = 'itinerary' | 'map' | 'stays' | 'budget' | 'notebook' | 'packing';
+export type TabKey = 'itinerary' | 'map' | 'tools' | 'notebook';

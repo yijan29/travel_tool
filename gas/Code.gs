@@ -447,7 +447,7 @@ const OPTIONAL_COLUMNS = {
   Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],
   Checklist: ['packed_by'],
-  Notes: ['owner'],
+  Notes: ['owner', 'images'],
 };
 
 function ensureOptionalColumns_(sheet, sheetName, data) {

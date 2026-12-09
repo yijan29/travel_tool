@@ -11,6 +11,7 @@ import type {
   TravelBootstrapData,
   TripItem,
 } from '../types/travel';
+import { normalizeItineraryCategory } from '../utils/categories';
 
 const GAS_API_URL = (import.meta.env.VITE_GAS_API_URL ?? '').trim();
 
@@ -48,11 +49,6 @@ function toBoolean(value: unknown): boolean {
   return Boolean(value);
 }
 
-function normalizeCategory(raw: unknown): string {
-  const str = String(raw || '景點').trim();
-  if (str === '飲料/甜點') return '飲料';
-  return str;
-}
 
 const FALLBACK_TRIP_ID = 'trip-busan-2026';
 
@@ -85,7 +81,7 @@ function normalizeItinerary(
     time_slot: String(item.time_slot || '09:00'),
     duration_min: Number(item.duration_min) || 60,
     title: String(item.title || '未命名行程'),
-    category: normalizeCategory(item.category),
+    category: normalizeItineraryCategory(item.category),
     transit_note: String(item.transit_note || ''),
     note: String(item.note || ''),
     lat: toNumberOrNull(item.lat),
@@ -163,7 +159,7 @@ function normalizeChecklist(
   }));
 }
 
-const NOTE_TYPES: NoteItem['type'][] = ['phrase', 'image', 'link', 'shopping'];
+const NOTE_TYPES: NoteItem['type'][] = ['phrase', 'entry', 'shopping', 'image', 'link'];
 
 function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): NoteItem[] {
   return raw
@@ -177,6 +173,7 @@ function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): 
       category: String(item.category || ''),
       url: String(item.url || ''),
       image_url: String(item.image_url || ''),
+      images: splitImageUrls(item.images),
       note: String(item.note || ''),
       place: String(item.place || ''),
       price: Number(item.price) || 0,
@@ -375,6 +372,6 @@ export async function fetchLocalPois(tripId: string): Promise<PoiItem[]> {
   if (!Array.isArray(data)) return [];
   return data.map((p) => ({
     ...p,
-    category: normalizeCategory(p.category),
+    category: normalizeItineraryCategory(p.category),
   }));
 }

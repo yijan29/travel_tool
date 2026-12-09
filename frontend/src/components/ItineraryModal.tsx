@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
-import type { ItineraryItem, ItineraryStatus } from '../types/travel';
+import { BedDouble, X } from 'lucide-react';
+import type { AccommodationItem, ItineraryItem, ItineraryStatus } from '../types/travel';
+import { ITINERARY_CATEGORIES, normalizeItineraryCategory } from '../utils/categories';
 import { buildGoogleMapsSearchUrl } from '../utils/geo';
 import { ImagePickerField } from './ImageAttachments';
 import {
@@ -16,6 +17,8 @@ interface ItineraryModalProps {
   defaultDate: string;
   /** 旅程出發日；有的話「第幾天」由日期自動算出，不用另外填 */
   tripStartDate: string;
+  /** 分類選「住宿」時，可以直接從住宿清單帶入 */
+  accommodations: AccommodationItem[];
   /** 參考圖：壓縮並上傳一張，回傳網址 */
   onUploadImage: (file: File) => Promise<string>;
   destTimeZone: string;
@@ -25,13 +28,13 @@ interface ItineraryModalProps {
   ) => Promise<void>;
 }
 
-const CATEGORIES = ['景點', '餐廳', '飲料', '購物', '飯店', '交通', '其他'];
 
 export function ItineraryModal({
   initialItem,
   defaultDay,
   defaultDate,
   tripStartDate,
+  accommodations,
   onUploadImage,
   destTimeZone,
   onClose,
@@ -51,7 +54,10 @@ export function ItineraryModal({
   const otherZone = timeZone === HOME_TIMEZONE ? destTimeZone : HOME_TIMEZONE;
   const [durationMin, setDurationMin] = useState(initialItem?.duration_min ?? 60);
   const [title, setTitle] = useState(initialItem?.title ?? '');
-  const [category, setCategory] = useState(initialItem?.category ?? '景點');
+  const [category, setCategory] = useState(
+    normalizeItineraryCategory(initialItem?.category ?? '景點')
+  );
+  const [linkedStayId, setLinkedStayId] = useState('');
   const [transitNote, setTransitNote] = useState(initialItem?.transit_note ?? '');
   const [note, setNote] = useState(initialItem?.note ?? '');
   const [images, setImages] = useState<string[]>(initialItem?.images ?? []);
@@ -70,6 +76,23 @@ export function ItineraryModal({
     initialItem?.status ?? 'planned'
   );
   const [submitting, setSubmitting] = useState(false);
+
+  /** 從住宿帶入：名稱、座標，地址放進備註；新增時順便帶入入住日 */
+  const applyStay = (stayId: string) => {
+    setLinkedStayId(stayId);
+    const stay = accommodations.find((a) => a.id === stayId);
+    if (!stay) return;
+    setCategory('住宿');
+    setTitle(stay.hotel_name);
+    setLatStr(stay.lat !== null ? String(stay.lat) : '');
+    setLngStr(stay.lng !== null ? String(stay.lng) : '');
+    if (stay.local_address && !note.includes(stay.local_address)) {
+      setNote((prev) => (prev ? `${prev}\n${stay.local_address}` : stay.local_address));
+    }
+    if (!initialItem && stay.check_in_date && getDayNumForDate(tripStartDate, stay.check_in_date)) {
+      setDate(stay.check_in_date);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,6 +164,26 @@ export function ItineraryModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
+          {accommodations.length > 0 && (category === '住宿' || !initialItem) && (
+            <label className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2">
+              <BedDouble className="h-4 w-4 shrink-0 text-amber-700" />
+              <span className="shrink-0 text-xs font-bold text-amber-800">加入住宿</span>
+              <select
+                value={linkedStayId}
+                onChange={(e) => applyStay(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs font-semibold text-ink-800 focus:outline-none"
+              >
+                <option value="">從住宿清單選一間…</option>
+                {accommodations.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.hotel_name}
+                    {a.check_in_date ? `（${a.check_in_date.slice(5)} 入住）` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
           <div>
             <label className="mb-1 block font-medium text-ink-700">
               行程 / 地點名稱 *
@@ -155,7 +198,12 @@ export function ItineraryModal({
             />
           </div>
 
-          <div className={`grid gap-2.5 ${dateDrivesDay ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {/* 手機上日期、時間欄太窄會互相蓋住，窄螢幕改成上下排 */}
+          <div
+            className={`grid grid-cols-1 gap-2.5 ${
+              dateDrivesDay ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+            }`}
+          >
             {!dateDrivesDay && (
               <div>
                 <label className="mb-1 block font-medium text-ink-700">第幾天</label>
@@ -183,7 +231,7 @@ export function ItineraryModal({
                 min={dateDrivesDay ? tripStartDate : undefined}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className={`w-full rounded-xl border px-2.5 py-2 focus:outline-none ${
+                className={`block h-10 w-full min-w-0 appearance-none rounded-xl border bg-white px-2.5 py-2 text-left focus:outline-none ${
                   dateInvalid
                     ? 'border-retro-red focus:border-retro-red'
                     : 'border-ink-200 focus:border-brand-600'
@@ -230,7 +278,7 @@ export function ItineraryModal({
                 value={timeSlot}
                 onChange={(e) => setTimeSlot(e.target.value)}
                 aria-label={`${getZoneShortName(timeZone)}時間`}
-                className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
+                className="block h-10 w-full min-w-0 appearance-none rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-left focus:border-brand-600 focus:outline-none"
               />
               {(() => {
                 // 換算成另一邊的時間，方便對照（例如填台灣起飛時間，看韓國是幾點）
@@ -252,7 +300,7 @@ export function ItineraryModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               >
-                {CATEGORIES.map((c) => (
+                {ITINERARY_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

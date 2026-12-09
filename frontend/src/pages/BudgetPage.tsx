@@ -7,10 +7,12 @@ import {
   Plus,
   Trash2,
   TrendingUp,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
 import { TripMembersEditor } from '../components/TripMembersEditor';
+import { useTripOwner } from '../hooks/useTripOwner';
 import type {
   ExpenseCategory,
   ExpenseItem,
@@ -30,6 +32,10 @@ interface BudgetPageProps {
 }
 
 const formatTwd = (n: number) => `NT$ ${Math.round(n).toLocaleString()}`;
+
+/** 個人記帳＝沒有分攤對象的紀錄；分帳＝有指定誰要平分 */
+type Book = 'personal' | 'split';
+const isSplitExpense = (e: ExpenseItem) => parseNames(e.split_with).length > 0;
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   '食',
@@ -74,6 +80,11 @@ export function BudgetPage({
   onUpdateTrip,
 }: BudgetPageProps) {
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
+  const [book, setBook] = useState<Book>('personal');
+  const [formBook, setFormBook] = useState<Book>('personal');
+  // 個人記帳看的是「我」的；和手帳共用同一個「我是誰」
+  const [me, setMe] = useTripOwner(activeTrip.id);
+  const currentMe = members.includes(me) ? me : (members[0] ?? '');
   const [paidBy, setPaidBy] = useState('');
   const [splitWith, setSplitWith] = useState<string[]>([]);
   const [formError, setFormError] = useState('');
@@ -102,10 +113,16 @@ export function BudgetPage({
     setPaymentMethod('現金');
     setDayNum(selectedDay);
     setDate(activeTrip.start_date || new Date().toISOString().slice(0, 10));
-    // 付款人預設沿用上一筆，分攤預設全部旅伴
-    const lastPayer = expenses.find((e) => e.paid_by)?.paid_by ?? '';
-    setPaidBy(members.includes(lastPayer) ? lastPayer : members[0] ?? '');
-    setSplitWith(members);
+    setFormBook(book);
+    if (book === 'personal') {
+      setPaidBy(currentMe);
+      setSplitWith([]);
+    } else {
+      // 付款人預設沿用上一筆分帳，分攤預設全部旅伴
+      const lastPayer = expenses.find((e) => e.paid_by && isSplitExpense(e))?.paid_by ?? '';
+      setPaidBy(members.includes(lastPayer) ? lastPayer : (currentMe || members[0] || ''));
+      setSplitWith(members);
+    }
     setFormError('');
     setShowModal(true);
   };
@@ -121,8 +138,9 @@ export function BudgetPage({
     setDayNum(exp.day_num);
     setDate(exp.date || new Date().toISOString().slice(0, 10));
     const existingSplit = parseNames(exp.split_with);
+    setFormBook(existingSplit.length > 0 ? 'split' : 'personal');
     setPaidBy(exp.paid_by || '');
-    setSplitWith(existingSplit.length > 0 ? existingSplit : members);
+    setSplitWith(existingSplit);
     setFormError('');
     setShowModal(true);
   };
@@ -152,10 +170,42 @@ export function BudgetPage({
       : `確定從旅伴名單移除「${name}」？`;
   };
 
+  const splitExpenses = useMemo(() => expenses.filter(isSplitExpense), [expenses]);
+  // 沒指定付款人的舊紀錄大家都看得到
+  const personalExpenses = useMemo(
+    () =>
+      expenses.filter(
+        (e) =>
+          !isSplitExpense(e) &&
+          (members.length === 0 || !e.paid_by || e.paid_by === currentMe)
+      ),
+    [expenses, members.length, currentMe]
+  );
+  const bookExpenses = book === 'personal' ? personalExpenses : splitExpenses;
+
+  // 分帳一律以整趟旅程計算，不受天數篩選影響；個人記帳不算進來
+  const settlement = useMemo(
+    () => computeSettlement(splitExpenses, members),
+    [splitExpenses, members]
+  );
+
   const filteredExpenses = useMemo(() => {
-    if (filterDay === 'all') return expenses;
-    return expenses.filter((e) => e.day_num === filterDay);
-  }, [expenses, filterDay]);
+    if (filterDay === 'all') return bookExpenses;
+    return bookExpenses.filter((e) => e.day_num === filterDay);
+  }, [bookExpenses, filterDay]);
+
+  // 我在分帳裡要分攤的部分（同樣套用天數篩選）
+  const myShareTwd = useMemo(() => {
+    if (!currentMe) return 0;
+    return splitExpenses
+      .filter((e) => filterDay === 'all' || e.day_num === filterDay)
+      .reduce((sum, e) => {
+        const names = parseNames(e.split_with);
+        return names.includes(currentMe)
+          ? sum + (e.amount_local * e.exchange_rate) / names.length
+          : sum;
+      }, 0);
+  }, [splitExpenses, currentMe, filterDay]);
 
   const totalTwd = useMemo(() => {
     return filteredExpenses.reduce(
@@ -178,11 +228,7 @@ export function BudgetPage({
     }).sort((a, b) => b.amount - a.amount);
   }, [filteredExpenses, totalTwd]);
 
-  // 分帳一律以整趟旅程計算，不受天數篩選影響
-  const settlement = useMemo(
-    () => computeSettlement(expenses, members),
-    [expenses, members]
-  );
+
 
   const dayOptions = useMemo(() => {
     const unique = new Set<number>([1, 2, 3, selectedDay]);
@@ -214,7 +260,11 @@ export function BudgetPage({
     if (!itemName.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return;
     }
-    if (formPeople.length > 0) {
+    if (formBook === 'split') {
+      if (formPeople.length === 0) {
+        setFormError('分帳要先加入旅伴');
+        return;
+      }
       if (!paidBy) {
         setFormError('請選擇是誰付的錢');
         return;
@@ -235,9 +285,10 @@ export function BudgetPage({
       currency,
       exchange_rate: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : 1,
       payment_method: paymentMethod,
-      paid_by: paidBy,
-      // 依旅伴名單順序儲存，名單外的名字排在後面
-      split_with: joinNames(formPeople.filter((n) => splitWith.includes(n))),
+      paid_by: formBook === 'personal' ? paidBy || currentMe : paidBy,
+      // 依旅伴名單順序儲存，名單外的名字排在後面；個人記帳不分攤
+      split_with:
+        formBook === 'split' ? joinNames(formPeople.filter((n) => splitWith.includes(n))) : '',
     };
 
     if (editingExpense) {
@@ -258,12 +309,64 @@ export function BudgetPage({
 
   return (
     <div className="space-y-4">
+      {/* 個人記帳 / 分帳 */}
+      <div
+        role="tablist"
+        aria-label="記帳分類"
+        className="grid grid-cols-2 rounded-2xl bg-ink-200/75 p-1 text-xs font-bold"
+      >
+        {(
+          [
+            ['personal', '個人記帳', UserRound],
+            ['split', '分帳', Users],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={book === key}
+            onClick={() => setBook(key)}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
+              book === key ? 'bg-white text-brand-800 shadow-xs' : 'text-ink-600'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {book === 'personal' && members.length > 0 && (
+        <label className="flex items-center gap-2 rounded-2xl border bg-white px-4 py-2.5 shadow-xs">
+          <UserRound className="h-4 w-4 shrink-0 text-ink-700" />
+          <span className="shrink-0 text-xs font-bold text-ink-700">我是</span>
+          <select
+            value={currentMe}
+            onChange={(e) => setMe(e.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-ink-200 bg-ink-50 px-3 py-1.5 text-sm font-bold text-ink-900 focus:border-brand-600 focus:outline-none"
+          >
+            {members.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {/* Summary hero card */}
       <div className="rounded-2xl bg-gradient-to-br from-brand-800 to-ink-900 p-5 text-white shadow-md">
         <div className="mb-1 flex items-center justify-between">
           <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-200">
             <TrendingUp className="h-3.5 w-3.5" />
-            {filterDay === 'all' ? '旅程累積總支出' : `Day ${filterDay} 單日支出`}
+            {book === 'personal'
+              ? filterDay === 'all'
+                ? `${currentMe ? `${currentMe}的` : ''}個人支出`
+                : `Day ${filterDay} 個人支出`
+              : filterDay === 'all'
+                ? '分帳總支出'
+                : `Day ${filterDay} 分帳支出`}
           </span>
           <button
             type="button"
@@ -271,7 +374,7 @@ export function BudgetPage({
             className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-ink-950 shadow-xs hover:bg-amber-300"
           >
             <Plus className="h-4 w-4" />
-            快速記帳
+            {book === 'personal' ? '記一筆' : '記分帳'}
           </button>
         </div>
 
@@ -281,9 +384,18 @@ export function BudgetPage({
         <p className="mt-1 text-xs text-brand-100/80">
           共 {filteredExpenses.length} 筆消費 · 依每筆匯率即時換算台幣
         </p>
+        {book === 'personal' && myShareTwd > 0 && (
+          <p className="mt-2 border-t border-white/15 pt-2 text-xs text-brand-100">
+            加上分帳中{currentMe}分攤的 {formatTwd(myShareTwd)}，合計{' '}
+            <span className="font-mono font-bold text-white">
+              {formatTwd(totalTwd + myShareTwd)}
+            </span>
+          </p>
+        )}
       </div>
 
       {/* Members & settlement (whole trip) */}
+      {book === 'split' && (
       <section className="space-y-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-500">
@@ -381,6 +493,7 @@ export function BudgetPage({
           </>
         )}
       </section>
+      )}
 
       {/* Day filter pills */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -443,7 +556,9 @@ export function BudgetPage({
         </h3>
         {filteredExpenses.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-6 text-center text-xs text-ink-500">
-            目前沒有記帳紀錄，點擊上方「快速記帳」開始記錄！
+            {book === 'personal'
+              ? '還沒有個人記帳，點上方「記一筆」開始記錄！'
+              : '還沒有分帳紀錄，點上方「記分帳」記下大家一起出的錢。'}
           </div>
         ) : (
           filteredExpenses.map((exp) => {
@@ -517,10 +632,10 @@ export function BudgetPage({
       {/* Quick Add Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/50 sm:items-center sm:p-4">
-          <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-ink-900">
-                {editingExpense ? '編輯消費紀錄' : '快速記帳'}
+                {editingExpense ? '編輯消費紀錄' : formBook === 'personal' ? '個人記帳' : '記分帳'}
               </h3>
               <button
                 type="button"
@@ -585,7 +700,40 @@ export function BudgetPage({
                 </span>
               </div>
 
-              {formPeople.length > 0 ? (
+              <div
+                role="radiogroup"
+                aria-label="這筆是個人還是分帳"
+                className="grid grid-cols-2 rounded-xl bg-ink-100 p-1 text-xs font-bold"
+              >
+                {(
+                  [
+                    ['personal', '個人'],
+                    ['split', '分帳'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={formBook === key}
+                    onClick={() => {
+                      setFormBook(key);
+                      setFormError('');
+                      if (key === 'split') {
+                        if (splitWith.length === 0) setSplitWith(members);
+                        if (!paidBy) setPaidBy(currentMe || members[0] || '');
+                      }
+                    }}
+                    className={`rounded-lg py-1.5 transition ${
+                      formBook === key ? 'bg-white text-brand-800 shadow-xs' : 'text-ink-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {formBook === 'personal' ? null : formPeople.length > 0 ? (
                 <div className="space-y-2.5 rounded-xl border border-ink-200 p-3">
                   <div>
                     <label className="mb-1.5 block text-xs text-ink-500">誰付的錢</label>
@@ -652,7 +800,7 @@ export function BudgetPage({
                 </div>
               ) : (
                 <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">
-                  想分帳的話，先在記帳頁的「旅伴與分帳結算」加入旅伴。
+                  想分帳的話，先在「分帳」的「旅伴與分帳結算」加入旅伴。
                 </p>
               )}
 

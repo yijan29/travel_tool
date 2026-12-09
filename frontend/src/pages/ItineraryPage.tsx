@@ -18,10 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertTriangle,
-  Camera,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Circle,
   Clock,
   Compass,
@@ -29,8 +26,6 @@ import {
   ExternalLink,
   Globe2,
   GripVertical,
-  Image as ImageIcon,
-  Loader2,
   Navigation,
   Plus,
   Route,
@@ -40,15 +35,13 @@ import {
 } from 'lucide-react';
 import { ImageThumbStrip } from '../components/ImageAttachments';
 import { ItineraryModal } from '../components/ItineraryModal';
-import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import type {
   AccommodationItem,
-  DrivePhoto,
   ItineraryItem,
   ItineraryStatus,
   TripItem,
 } from '../types/travel';
-import { getPhotoDisplayUrl } from '../utils/photoUrl';
+import { AccommodationsPage } from './AccommodationsPage';
 import {
   buildGoogleMapsDirectionsUrl,
   resolveFriendlyPlaceUrl,
@@ -73,19 +66,19 @@ interface ItineraryPageProps {
   activeTrip: TripItem;
   items: ItineraryItem[];
   accommodations: AccommodationItem[];
-  dayPhotos: DrivePhoto[];
-  loadingPhotos: boolean;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   onChangeTripTimeZone: (tzId: string) => void;
-  onOpenPhotoUpload: (itineraryId?: string) => void;
-  onDeletePhoto: (photo: DrivePhoto) => Promise<void>;
   onCreate: (item: Omit<ItineraryItem, 'id' | 'trip_id'>) => Promise<void>;
   onUpdate: (item: ItineraryItem) => Promise<void>;
   onReorder: (changed: ItineraryItem[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   /** 行程參考圖：壓縮並上傳一張，回傳網址 */
   onUploadImage: (file: File) => Promise<string>;
+  onCreateStay: (item: Omit<AccommodationItem, 'id' | 'trip_id'>) => Promise<void>;
+  onUpdateStay: (item: AccommodationItem) => Promise<void>;
+  onDeleteStay: (id: string) => Promise<void>;
+  onUploadStayImage: (file: File) => Promise<string>;
 }
 
 type DragHandleProps = Pick<
@@ -190,11 +183,11 @@ function TravelTimeLeg({
 // 郵戳標籤的墨水色（復古配色，只用文字色，框線跟著文字色）
 const CATEGORY_COLORS: Record<string, string> = {
   景點: 'text-brand-700',
-  餐廳: 'text-retro-red',
+  食物: 'text-retro-red',
   飲料: 'text-retro-tomato',
   購物: 'text-amber-700',
   交通: 'text-brand-500',
-  飯店: 'text-ink-700',
+  住宿: 'text-ink-700',
   其他: 'text-ink-500',
 };
 
@@ -204,42 +197,35 @@ const NEXT_STATUS: Record<ItineraryStatus, ItineraryStatus> = {
   skipped: 'planned',
 };
 
-const MAX_STRIP_PHOTOS = 6;
-const MAX_CARD_PHOTOS = 3;
+const VIEW_MODES: { key: 'day' | 'week' | 'stays'; label: string }[] = [
+  { key: 'day', label: '單日時間軸' },
+  { key: 'week', label: '每週總覽' },
+  { key: 'stays', label: '住宿' },
+];
 
 export function ItineraryPage({
   activeTrip,
   items,
   accommodations,
-  dayPhotos,
-  loadingPhotos,
   selectedDay,
   onSelectDay,
   onChangeTripTimeZone,
-  onOpenPhotoUpload,
-  onDeletePhoto,
   onCreate,
   onUpdate,
   onReorder,
   onDelete,
   onUploadImage,
+  onCreateStay,
+  onUpdateStay,
+  onDeleteStay,
+  onUploadStayImage,
 }: ItineraryPageProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null);
-  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
-  const [lightboxState, setLightboxState] = useState<{
-    photos: DrivePhoto[];
-    index: number;
-  } | null>(null);
-  const [stripCollapsed, setStripCollapsed] = useState(false);
-  const [stripExpandedAll, setStripExpandedAll] = useState(false);
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'stays'>('day');
 
   const destTimeZone = activeTrip.timezone || 'Asia/Seoul';
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
-
-  useEffect(() => {
-    setStripExpandedAll(false);
-  }, [activeTrip.id, selectedDay]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
@@ -297,12 +283,6 @@ export function ItineraryPage({
 
   const completedCount = dayItems.filter((it) => it.status === 'done').length;
 
-  const titleByItineraryId = useMemo(() => {
-    const map = new Map<string, string>();
-    dayItems.forEach((it) => map.set(it.id, it.title));
-    return map;
-  }, [dayItems]);
-
   const selectedDayDate = dateByDay.get(selectedDay) ?? '';
   const dayHotel = useMemo(() => {
     if (!selectedDayDate) return accommodations[0] ?? null;
@@ -340,44 +320,40 @@ export function ItineraryPage({
       {/* Top mode switcher & Add button */}
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-xl bg-ink-200/70 p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setViewMode('day')}
-            className={`rounded-lg px-3 py-1.5 transition ${
-              viewMode === 'day'
-                ? 'bg-white text-brand-800 shadow-xs'
-                : 'text-ink-600 hover:text-ink-900'
-            }`}
-          >
-            單日時間軸
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('week')}
-            className={`rounded-lg px-3 py-1.5 transition ${
-              viewMode === 'week'
-                ? 'bg-white text-brand-800 shadow-xs'
-                : 'text-ink-600 hover:text-ink-900'
-            }`}
-          >
-            每週總覽
-          </button>
+          {VIEW_MODES.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setViewMode(key)}
+              aria-pressed={viewMode === key}
+              className={`rounded-lg px-2.5 py-1.5 transition ${
+                viewMode === key
+                  ? 'bg-white text-brand-800 shadow-xs'
+                  : 'text-ink-600 hover:text-ink-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingItem(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-800"
-        >
-          <Plus className="h-4 w-4" />
-          新增行程
-        </button>
+        {viewMode !== 'stays' && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-800"
+          >
+            <Plus className="h-4 w-4" />
+            新增行程
+          </button>
+        )}
       </div>
 
       {/* Dual Timezone Bar */}
+      {viewMode !== 'stays' && (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-white px-3.5 py-2.5 text-xs shadow-xs">
         <div className="flex items-center gap-1.5">
           <Globe2 className="h-4 w-4 shrink-0 text-brand-700" />
@@ -407,9 +383,17 @@ export function ItineraryPage({
           </span>
         </div>
       </div>
+      )}
 
-      {/* Week overview mode */}
-      {viewMode === 'week' ? (
+      {viewMode === 'stays' ? (
+        <AccommodationsPage
+          accommodations={accommodations}
+          onCreate={onCreateStay}
+          onUpdate={onUpdateStay}
+          onDelete={onDeleteStay}
+          onUploadImage={onUploadStayImage}
+        />
+      ) : viewMode === 'week' ? (
         <div className="space-y-3">
           {dayList.map((day) => {
             const list = sortDayItems(
@@ -523,98 +507,6 @@ export function ItineraryPage({
             </div>
           </div>
 
-          {/* Embedded Day Photos Strip (collapsible, max 6 mini thumbs by default, zero skeleton flash) */}
-          <section className="rounded-2xl border border-ink-200 bg-white p-3.5 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setStripCollapsed((prev) => !prev)}
-                className="flex items-center gap-1.5 text-xs font-bold text-ink-800 hover:text-brand-700"
-              >
-                <ImageIcon className="h-4 w-4 text-brand-700" />
-                <span>Day {selectedDay} 精選照片（{dayPhotos.length}）</span>
-                {loadingPhotos && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" />
-                )}
-                {stripCollapsed ? (
-                  <ChevronDown className="h-3.5 w-3.5 text-ink-400" />
-                ) : (
-                  <ChevronUp className="h-3.5 w-3.5 text-ink-400" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenPhotoUpload()}
-                className="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800 hover:bg-brand-100"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                上傳照片
-              </button>
-            </div>
-
-            {!stripCollapsed && (
-              <div className="mt-2.5">
-                {dayPhotos.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenPhotoUpload()}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 bg-ink-50 py-3 text-xs font-medium text-ink-500 hover:border-brand-400 hover:text-brand-700"
-                  >
-                    <Camera className="h-4 w-4" />
-                    {loadingPhotos
-                      ? `正在同步 Day ${selectedDay} 相簿...`
-                      : `尚無 Day ${selectedDay} 照片，點此直接拍照或選圖上傳`}
-                  </button>
-                ) : (
-                  <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-                    {(stripExpandedAll
-                      ? dayPhotos
-                      : dayPhotos.slice(0, MAX_STRIP_PHOTOS)
-                    ).map((photo, photoIdx) => (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        onClick={() =>
-                          setLightboxState({ photos: dayPhotos, index: photoIdx })
-                        }
-                        className="group relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
-                      >
-                        <img
-                          src={getPhotoDisplayUrl(photo, 'mini')}
-                          alt={photo.caption || photo.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover transition group-hover:scale-105"
-                        />
-                        {(photo.caption || photo.itineraryId) && (
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 py-1">
-                            <p className="truncate text-[10px] font-medium text-white">
-                              {photo.caption ||
-                                titleByItineraryId.get(photo.itineraryId || '') ||
-                                photo.name}
-                            </p>
-                          </div>
-                        )}
-                      </button>
-                    ))}
-
-                    {!stripExpandedAll && dayPhotos.length > MAX_STRIP_PHOTOS && (
-                      <button
-                        type="button"
-                        onClick={() => setStripExpandedAll(true)}
-                        className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-brand-300 bg-brand-50/70 text-brand-800 hover:bg-brand-100"
-                      >
-                        <span className="text-sm font-black">
-                          +{dayPhotos.length - MAX_STRIP_PHOTOS}
-                        </span>
-                        <span className="text-[10px] font-semibold">展開全部</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
 
           {/* Timeline list */}
           {dayItems.length === 0 ? (
@@ -692,10 +584,6 @@ export function ItineraryPage({
                   item.title,
                   item.lat,
                   item.lng
-                );
-
-                const linkedPhotos = dayPhotos.filter(
-                  (p) => p.itineraryId && p.itineraryId === item.id
                 );
 
                 return (
@@ -815,47 +703,6 @@ export function ItineraryPage({
                             label={`「${item.title}」`}
                           />
 
-                          {linkedPhotos.length > 0 && (
-                            <div className="flex items-center gap-1.5 pt-0.5">
-                              {linkedPhotos
-                                .slice(0, MAX_CARD_PHOTOS)
-                                .map((photo, pIdx) => (
-                                  <button
-                                    key={photo.id}
-                                    type="button"
-                                    onClick={() =>
-                                      setLightboxState({
-                                        photos: linkedPhotos,
-                                        index: pIdx,
-                                      })
-                                    }
-                                    className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-ink-100"
-                                  >
-                                    <img
-                                      src={getPhotoDisplayUrl(photo, 'mini')}
-                                      alt={photo.caption || photo.name}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="h-full w-full object-cover"
-                                    />
-                                  </button>
-                                ))}
-                              {linkedPhotos.length > MAX_CARD_PHOTOS && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setLightboxState({
-                                      photos: linkedPhotos,
-                                      index: MAX_CARD_PHOTOS,
-                                    })
-                                  }
-                                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-xs font-black text-brand-800 hover:bg-brand-100"
-                                >
-                                  +{linkedPhotos.length - MAX_CARD_PHOTOS}
-                                </button>
-                              )}
-                            </div>
-                          )}
 
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             {routeFromPrevUrl && (
@@ -890,15 +737,6 @@ export function ItineraryPage({
                               <ExternalLink className="h-3 w-3 text-ink-400" />
                             </a>
                             <div className="ml-auto flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => onOpenPhotoUpload(item.id)}
-                                title="為這個行程上傳照片"
-                                className="rounded-lg p-1.5 text-ink-400 hover:bg-brand-50 hover:text-brand-700"
-                                aria-label="為此行程上傳照片"
-                              >
-                                <Camera className="h-4 w-4" />
-                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -945,6 +783,7 @@ export function ItineraryPage({
           defaultDay={selectedDay}
           defaultDate={dateByDay.get(selectedDay) ?? ''}
           tripStartDate={activeTrip.start_date}
+          accommodations={accommodations}
           onUploadImage={onUploadImage}
           destTimeZone={destTimeZone}
           onClose={() => setModalOpen(false)}
@@ -952,26 +791,6 @@ export function ItineraryPage({
         />
       )}
 
-      {lightboxState && (
-        <PhotoLightboxModal
-          photos={lightboxState.photos}
-          initialIndex={lightboxState.index}
-          getLinkedTitle={(id) => (id ? titleByItineraryId.get(id) : undefined)}
-          onClose={() => setLightboxState(null)}
-          onDelete={async (photo) => {
-            await onDeletePhoto(photo);
-            setLightboxState((prev) => {
-              if (!prev) return null;
-              const nextPhotos = prev.photos.filter((p) => p.id !== photo.id);
-              if (nextPhotos.length === 0) return null;
-              return {
-                photos: nextPhotos,
-                index: Math.min(prev.index, nextPhotos.length - 1),
-              };
-            });
-          }}
-        />
-      )}
     </div>
   );
 }
