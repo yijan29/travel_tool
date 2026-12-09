@@ -100,6 +100,8 @@ export interface ChecklistItem {
   note: string;
   /** 已經帶好這項的旅伴，逗號分隔；旅程有旅伴名單時以這欄為準 */
   packed_by?: string;
+  /** 這項是誰的清單；空字串＝大家都要帶（用 packed_by 記每個人帶了沒） */
+  owner?: string;
 }
 
 /**
@@ -143,6 +145,8 @@ export interface NoteItem {
   created_at: string;
   /** 誰的手帳；空字串＝大家共用 */
   owner: string;
+  /** 購物清單手動排的順序；沒排過的是 null，排在最後 */
+  sort_order?: number | null;
 }
 
 export interface PoiItem {

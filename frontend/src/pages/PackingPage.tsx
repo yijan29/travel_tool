@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckSquare, Plus, Square, Trash2, Users } from 'lucide-react';
+import { CheckSquare, Plus, Square, Trash2, Users } from 'lucide-react';
 import { TripMembersEditor } from '../components/TripMembersEditor';
+import { useTripOwner } from '../hooks/useTripOwner';
 import type { ChecklistCategory, ChecklistItem, TripItem } from '../types/travel';
 import { joinNames, parseNames } from '../utils/split';
 
@@ -40,28 +41,42 @@ export function PackingPage({
   const [newCategory, setNewCategory] = useState<ChecklistCategory>('證件金錢');
   const [newNote, setNewNote] = useState('');
 
-  /** 這項有哪些旅伴帶好了（只算目前名單內的人） */
-  const packedNamesOf = (item: ChecklistItem): string[] => {
-    const names = parseNames(item.packed_by);
-    return members.filter((m) => names.includes(m));
-  };
+  // 看誰的清單：預設是這支手機選的「我是誰」，和手帳、個人記帳共用
+  const [me, setMe] = useTripOwner(activeTrip.id);
+  const person = members.includes(me) ? me : (members[0] ?? '');
 
-  /** 有旅伴名單時要全員都帶好才算完成；沒有名單時沿用單一勾選 */
-  const isItemDone = (item: ChecklistItem): boolean =>
-    hasMembers ? packedNamesOf(item).length === members.length : item.is_packed;
+  /** P 的清單＝P 自己列的＋大家都要帶的（owner 空白） */
+  const itemsFor = (name: string) =>
+    hasMembers ? checklist.filter((c) => !c.owner || c.owner === name) : checklist;
 
-  const packedCount = checklist.filter(isItemDone).length;
+  /** 自己的項目看 is_packed；大家都要帶的看 packed_by 裡有沒有這個人 */
+  const isDoneFor = (item: ChecklistItem, name: string): boolean =>
+    !hasMembers || item.owner ? item.is_packed : parseNames(item.packed_by).includes(name);
+
+  const visibleItems = itemsFor(person);
+  const isItemDone = (item: ChecklistItem) => isDoneFor(item, person);
+  const packedCount = visibleItems.filter(isItemDone).length;
   const progressPct =
-    checklist.length > 0 ? Math.round((packedCount / checklist.length) * 100) : 0;
+    visibleItems.length > 0 ? Math.round((packedCount / visibleItems.length) * 100) : 0;
 
   const memberProgress = members.map((name) => {
-    const done = checklist.filter((c) => parseNames(c.packed_by).includes(name)).length;
+    const items = itemsFor(name);
+    const done = items.filter((c) => isDoneFor(c, name)).length;
     return {
       name,
       done,
-      pct: checklist.length > 0 ? Math.round((done / checklist.length) * 100) : 0,
+      total: items.length,
+      pct: items.length > 0 ? Math.round((done / items.length) * 100) : 0,
     };
   });
+
+  const toggleItem = (item: ChecklistItem) => {
+    if (hasMembers && !item.owner) void onToggleChecklistMember(item, person);
+    else void onToggleChecklist(item);
+  };
+
+  // 新增到「只有我」或「大家都要帶」
+  const [forEveryone, setForEveryone] = useState(false);
 
   const saveMembers = (next: string[]) => {
     void onUpdateTrip({ ...activeTrip, members: joinNames(next) });
@@ -70,9 +85,10 @@ export function PackingPage({
   const groupedChecklist = useMemo(() => {
     return CHECKLIST_CATEGORIES.map((category) => ({
       category,
-      items: checklist.filter((c) => c.category === category),
+      items: visibleItems.filter((c) => c.category === category),
     })).filter((group) => group.items.length > 0);
-  }, [checklist]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checklist, person, hasMembers]);
 
   const handleAddChecklist = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +98,7 @@ export function PackingPage({
       item_name: newItemName.trim(),
       is_packed: false,
       note: newNote.trim(),
+      owner: hasMembers && !forEveryone ? person : '',
     });
     setNewItemName('');
     setNewNote('');
@@ -90,15 +107,44 @@ export function PackingPage({
   return (
     <div className="space-y-4">
         <div className="space-y-4">
+          {/* 選要看誰的清單 */}
+          {hasMembers && (
+            <div role="tablist" aria-label="誰的打包清單" className="no-scrollbar flex gap-1.5 overflow-x-auto">
+              {memberProgress.map(({ name, done, total, pct }) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={person === name}
+                  onClick={() => setMe(name)}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    person === name
+                      ? 'border-brand-700 bg-brand-700 text-white'
+                      : 'border-ink-200 bg-white text-ink-600'
+                  }`}
+                >
+                  {name}
+                  <span
+                    className={`ml-1.5 font-mono text-[11px] ${
+                      person === name ? 'text-brand-100' : pct === 100 && total > 0 ? 'text-emerald-600' : 'text-ink-400'
+                    }`}
+                  >
+                    {done}/{total}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Progress Card */}
           <div className="space-y-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-sm font-bold text-ink-900">
-                  {hasMembers ? '全員打包完成度' : '打包完成度'}
+                  {hasMembers ? `${person} 的打包進度` : '打包完成度'}
                 </span>
                 <span className="font-mono text-xs font-bold text-brand-700">
-                  {packedCount} / {checklist.length} ({progressPct}%)
+                  {packedCount} / {visibleItems.length} ({progressPct}%)
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-ink-100">
@@ -109,27 +155,6 @@ export function PackingPage({
               </div>
             </div>
 
-            {hasMembers && (
-              <ul className="space-y-1.5" aria-label="每位旅伴的打包進度">
-                {memberProgress.map(({ name, done, pct }) => (
-                  <li key={name} className="flex items-center gap-2 text-xs">
-                    <span className="w-14 shrink-0 truncate font-bold text-ink-800">{name}</span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          pct === 100 ? 'bg-emerald-600' : 'bg-retro-latte'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="w-16 shrink-0 text-right font-mono text-[11px] text-ink-500">
-                      {pct === 100 ? '全帶齊' : `還差 ${checklist.length - done} 項`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
             <div className="space-y-2 border-t border-dashed border-ink-200 pt-3">
               <p className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-500">
                 <Users className="h-3.5 w-3.5" />
@@ -138,7 +163,7 @@ export function PackingPage({
               <TripMembersEditor members={members} onChange={saveMembers} />
               {!hasMembers && (
                 <p className="text-xs text-ink-500">
-                  加入旅伴後，每個人可以各自勾自己帶了沒，大家也看得到誰還沒帶。
+                  加入旅伴後，每個人都有自己的清單，可以各自列要帶的東西。
                 </p>
               )}
             </div>
@@ -185,6 +210,31 @@ export function PackingPage({
               placeholder="備註（選填，例：放隨身防盜包）"
               className="w-full rounded-xl border border-ink-100 bg-ink-50 px-3 py-1.5 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
             />
+            {hasMembers && (
+              <div role="radiogroup" aria-label="加到誰的清單" className="flex gap-1.5 text-[11px] font-bold">
+                {(
+                  [
+                    [false, `只加到 ${person} 的清單`],
+                    [true, '大家都要帶'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={forEveryone === value}
+                    onClick={() => setForEveryone(value)}
+                    className={`rounded-full border px-2.5 py-1 ${
+                      forEveryone === value
+                        ? 'border-brand-600 bg-brand-50 text-brand-800'
+                        : 'border-ink-200 text-ink-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
 
           {/* Grouped items */}
@@ -200,73 +250,38 @@ export function PackingPage({
                 <ul className="divide-y divide-ink-100">
                   {items.map((item) => {
                     const done = isItemDone(item);
-                    const packedNames = packedNamesOf(item);
+                    const shared = hasMembers && !item.owner;
+                    const packedNames = shared
+                      ? members.filter((m) => parseNames(item.packed_by).includes(m))
+                      : [];
                     return (
                       <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-                        {hasMembers ? (
-                          // 不放勾選框，避免誤以為能直接勾；全員帶齊才出現綠色勾勾
-                          <span className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600">
-                            {done && (
-                              <Check className="h-5 w-5" strokeWidth={3} aria-label="全員已帶齊" />
-                            )}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => void onToggleChecklist(item)}
-                            className="mt-0.5 shrink-0 text-brand-700"
-                            aria-label={`標記 ${item.item_name}`}
-                          >
-                            {item.is_packed ? (
-                              <CheckSquare className="h-5 w-5 text-emerald-600" />
-                            ) : (
-                              <Square className="h-5 w-5 text-ink-400" />
-                            )}
-                          </button>
-                        )}
-                        <div
-                          onClick={hasMembers ? undefined : () => void onToggleChecklist(item)}
-                          className={`min-w-0 flex-1 ${hasMembers ? '' : 'cursor-pointer'}`}
+                        <button
+                          type="button"
+                          onClick={() => toggleItem(item)}
+                          className="mt-0.5 shrink-0 text-brand-700"
+                          aria-label={`標記 ${item.item_name}`}
+                          aria-pressed={done}
                         >
-                          <p
-                            className={`text-sm font-medium ${
-                              done ? 'text-ink-400 line-through' : 'text-ink-800'
-                            }`}
-                          >
-                            {item.item_name}
+                          {done ? (
+                            <CheckSquare className="h-5 w-5 text-emerald-600" />
+                          ) : (
+                            <Square className="h-5 w-5 text-ink-400" />
+                          )}
+                        </button>
+                        <div onClick={() => toggleItem(item)} className="min-w-0 flex-1 cursor-pointer">
+                          <p className="text-sm font-medium">
+                            <span className={done ? 'text-ink-400 line-through' : 'text-ink-800'}>
+                              {item.item_name}
+                            </span>
+                            {shared && (
+                              <span className="ml-1.5 inline-block rounded-full bg-retro-latte/25 px-1.5 py-0.5 align-middle text-[10px] font-bold text-ink-600">
+                                大家都要帶 {packedNames.length}/{members.length}
+                              </span>
+                            )}
                           </p>
                           {item.note && (
                             <p className="mt-0.5 text-xs text-ink-500">{item.note}</p>
-                          )}
-                          {hasMembers && (
-                            <ul className="mt-2 divide-y divide-dashed divide-ink-200 rounded-lg border border-ink-200 bg-ink-50/60">
-                              {members.map((name) => {
-                                const packed = packedNames.includes(name);
-                                return (
-                                  <li key={name}>
-                                    <button
-                                      type="button"
-                                      onClick={() => void onToggleChecklistMember(item, name)}
-                                      aria-pressed={packed}
-                                      aria-label={`${name}${packed ? '已帶' : '還沒帶'}：${item.item_name}`}
-                                      className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-ink-100"
-                                    >
-                                      {packed ? (
-                                        <CheckSquare className="h-4 w-4 shrink-0 text-brand-700" />
-                                      ) : (
-                                        <Square className="h-4 w-4 shrink-0 text-ink-400" />
-                                      )}
-                                      <span className={`flex-1 font-bold ${packed ? 'text-ink-800' : 'text-ink-600'}`}>
-                                        {name}
-                                      </span>
-                                      <span className={`text-[11px] ${packed ? 'text-brand-700' : 'text-retro-red'}`}>
-                                        {packed ? '已帶' : '還沒帶'}
-                                      </span>
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
                           )}
                         </div>
                         <button

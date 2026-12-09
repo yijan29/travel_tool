@@ -446,8 +446,8 @@ const OPTIONAL_COLUMNS = {
   Itinerary: ['sort_order', 'travel_min', 'time_zone', 'images'],
   Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],
-  Checklist: ['packed_by'],
-  Notes: ['owner', 'images'],
+  Checklist: ['packed_by', 'owner'],
+  Notes: ['owner', 'images', 'sort_order'],
 };
 
 function ensureOptionalColumns_(sheet, sheetName, data) {

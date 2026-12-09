@@ -80,7 +80,7 @@ export function BudgetPage({
   onUpdateTrip,
 }: BudgetPageProps) {
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
-  const [book, setBook] = useState<Book>('personal');
+  const [book, setBook] = useState<Book>('split');
   const [formBook, setFormBook] = useState<Book>('personal');
   // 個人記帳看的是「我」的；和手帳共用同一個「我是誰」
   const [me, setMe] = useTripOwner(activeTrip.id);
@@ -317,8 +317,8 @@ export function BudgetPage({
       >
         {(
           [
-            ['personal', '個人記帳', UserRound],
             ['split', '分帳', Users],
+            ['personal', '個人記帳', UserRound],
           ] as const
         ).map(([key, label, Icon]) => (
           <button
@@ -707,8 +707,8 @@ export function BudgetPage({
               >
                 {(
                   [
-                    ['personal', '個人'],
                     ['split', '分帳'],
+                    ['personal', '個人'],
                   ] as const
                 ).map(([key, label]) => (
                   <button

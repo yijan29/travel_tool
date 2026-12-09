@@ -1,8 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import {
   BookOpen,
   Check,
   ExternalLink,
+  GripVertical,
   MapPin,
   Pencil,
   Plus,
@@ -28,6 +46,7 @@ interface NotebookPageProps {
   notes: NoteItem[];
   onCreate: (draft: NoteDraft) => Promise<void>;
   onUpdate: (item: NoteItem) => Promise<void>;
+  onReorder: (changed: NoteItem[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUploadImage: (file: File) => Promise<string>;
 }
@@ -61,11 +80,52 @@ function priorityOf(item: NoteItem): ShoppingPriority {
   return item.category === '有看到再買' ? '有看到再買' : '必買';
 }
 
+/** 手動排過的照順序，沒排過的（新加的）照建立時間排在後面 */
+function compareShopping(a: NoteItem, b: NoteItem): number {
+  const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+  const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+  if (ao !== bo) return ao < bo ? -1 : 1;
+  return a.created_at.localeCompare(b.created_at);
+}
+
+type DragHandleProps = Pick<
+  ReturnType<typeof useSortable>,
+  'attributes' | 'listeners' | 'setActivatorNodeRef'
+>;
+
+/** 可拖曳的一項；只有把手能拖，其他地方照常點擊與捲動 */
+function SortableItem({
+  id,
+  children,
+}: {
+  id: string;
+  children: (handle: DragHandleProps) => ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        position: 'relative',
+        zIndex: isDragging ? 20 : undefined,
+        background: isDragging ? 'white' : undefined,
+        boxShadow: isDragging ? '0 6px 16px rgb(0 0 0 / 0.12)' : undefined,
+      }}
+    >
+      {children({ attributes, listeners, setActivatorNodeRef })}
+    </li>
+  );
+}
+
 export function NotebookPage({
   activeTrip,
   notes,
   onCreate,
   onUpdate,
+  onReorder,
   onDelete,
   onUploadImage,
 }: NotebookPageProps) {
@@ -105,11 +165,11 @@ export function NotebookPage({
     () =>
       visibleNotes
         .filter((n) => n.type === 'shopping')
-        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        .sort(compareShopping),
     [visibleNotes]
   );
 
-  // 購物清單依地點分組；還有東西沒買的地點排前面
+  // 購物清單依地點分組；地點照第一次出現的順序，未指定地點放最後
   const shoppingGroups = useMemo(() => {
     const map = new Map<string, NoteItem[]>();
     shopping.forEach((s) => {
@@ -120,14 +180,9 @@ export function NotebookPage({
       .map(([place, items]) => ({
         place,
         items,
-        left: items.filter((s) => !s.is_done).length,
+        bought: items.filter((s) => s.is_done).length,
       }))
-      .sort((a, b) => {
-        if ((a.left > 0) !== (b.left > 0)) return a.left > 0 ? -1 : 1;
-        if (a.place === NO_PLACE) return 1;
-        if (b.place === NO_PLACE) return -1;
-        return 0;
-      });
+      .sort((a, b) => Number(a.place === NO_PLACE) - Number(b.place === NO_PLACE));
   }, [shopping]);
 
   const placeSuggestions = useMemo(
@@ -135,14 +190,30 @@ export function NotebookPage({
     [notes]
   );
 
-  const toBuy = shopping.filter((s) => !s.is_done);
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  /** 同一個地點、同一個分類裡拖曳；整組重新編號，只送有變的 */
+  const handleShoppingDragEnd = (list: NoteItem[]) => (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = list.findIndex((s) => s.id === active.id);
+    const to = list.findIndex((s) => s.id === over.id);
+    if (from === -1 || to === -1) return;
+    const changed = arrayMove(list, from, to)
+      .map((s, i): NoteItem | null => (s.sort_order === i ? null : { ...s, sort_order: i }))
+      .filter((s): s is NoteItem => s !== null);
+    void onReorder(changed);
+  };
+
   const toTwd = (item: NoteItem): number | null => {
     if (!item.price) return null;
     if (item.currency === 'TWD') return item.price;
     if (item.currency === currency && rate > 0) return item.price * rate;
     return null;
   };
-  const toBuyTwd = toBuy.reduce((sum, s) => sum + (toTwd(s) ?? 0), 0);
 
   const handleSave = async (draft: NoteDraft) => {
     if (formState?.editing) {
@@ -156,11 +227,11 @@ export function NotebookPage({
     <p className="rounded-2xl bg-white/60 px-4 py-6 text-center text-xs text-ink-500">{text}</p>
   );
 
-  const renderShoppingItem = (s: NoteItem) => {
+  const renderShoppingItem = (s: NoteItem, handle: DragHandleProps, canDrag: boolean) => {
     const twd = toTwd(s);
     const images = noteImages(s);
     return (
-      <li key={s.id} className={`space-y-2 px-3.5 py-3 ${s.is_done ? 'opacity-60' : ''}`}>
+      <div className={`space-y-2 px-3.5 py-3 ${s.is_done ? 'opacity-60' : ''}`}>
         <div className="flex items-start gap-3">
           <button
             type="button"
@@ -209,13 +280,26 @@ export function NotebookPage({
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
+          {canDrag && (
+            <button
+              type="button"
+              ref={handle.setActivatorNodeRef}
+              {...handle.attributes}
+              {...handle.listeners}
+              title="按住拖曳調整順序"
+              aria-label={`拖曳調整「${s.title}」的順序`}
+              className="-mr-1 shrink-0 cursor-grab touch-none rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-600 active:cursor-grabbing"
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+          )}
         </div>
         {images.length > 0 && (
           <div className="pl-9">
             <ImageThumbStrip images={images} label={`「${s.title}」`} />
           </div>
         )}
-      </li>
+      </div>
     );
   };
 
@@ -333,22 +417,10 @@ export function NotebookPage({
       {/* 購物清單 */}
       {subTab === 'shopping' && (
         <div className="space-y-3">
-          {shopping.length > 0 && (
-            <div className="flex items-center justify-between rounded-2xl border bg-white px-4 py-2.5 text-xs shadow-xs">
-              <span className="font-bold text-ink-900">
-                {toBuy.length > 0 ? `還沒買 ${toBuy.length} 項` : '全部買齊了'}
-              </span>
-              {toBuyTwd > 0 && (
-                <span className="font-mono font-bold text-brand-700">
-                  預估 ≈ NT$ {Math.round(toBuyTwd).toLocaleString()}
-                </span>
-              )}
-            </div>
-          )}
           {shopping.length === 0 &&
             emptyHint('把想買的東西依地點分好，標上必買或有看到再買，逛街時打開對照。')}
 
-          {shoppingGroups.map(({ place, items, left }) => (
+          {shoppingGroups.map(({ place, items, bought }) => (
             <section key={place} className="overflow-hidden rounded-2xl border bg-white shadow-xs">
               <header className="flex items-center justify-between gap-2 border-b bg-ink-50 px-3.5 py-2">
                 {place === NO_PLACE ? (
@@ -365,8 +437,13 @@ export function NotebookPage({
                   </a>
                 )}
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-ink-500">
-                    {left > 0 ? `還沒買 ${left}` : '買齊了'}
+                  <span
+                    className={`font-mono text-xs font-bold ${
+                      bought === items.length ? 'text-emerald-700' : 'text-ink-500'
+                    }`}
+                    aria-label={`已買 ${bought} 項，共 ${items.length} 項`}
+                  >
+                    {bought}/{items.length}
                   </span>
                   <button
                     type="button"
@@ -385,9 +462,7 @@ export function NotebookPage({
                 </div>
               </header>
               {SHOPPING_PRIORITIES.map((priority) => {
-                const list = items
-                  .filter((s) => priorityOf(s) === priority)
-                  .sort((a, b) => Number(a.is_done) - Number(b.is_done));
+                const list = items.filter((s) => priorityOf(s) === priority);
                 if (list.length === 0) return null;
                 return (
                   <div key={priority}>
@@ -398,9 +473,21 @@ export function NotebookPage({
                     >
                       {priority}
                     </p>
-                    <ul className="divide-y divide-dashed divide-ink-200">
-                      {list.map(renderShoppingItem)}
-                    </ul>
+                    <DndContext
+                      sensors={dragSensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={handleShoppingDragEnd(list)}
+                    >
+                      <SortableContext items={list.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                        <ul className="divide-y divide-dashed divide-ink-200">
+                          {list.map((s) => (
+                            <SortableItem key={s.id} id={s.id}>
+                              {(handle) => renderShoppingItem(s, handle, list.length > 1)}
+                            </SortableItem>
+                          ))}
+                        </ul>
+                      </SortableContext>
+                    </DndContext>
                   </div>
                 );
               })}
@@ -423,6 +510,7 @@ export function NotebookPage({
           kind={formState.kind}
           editing={formState.editing}
           defaultCurrency={currency}
+          exchangeRate={rate}
           placeSuggestions={placeSuggestions}
           defaultPlace={formState.defaultPlace}
           onClose={() => setFormState(null)}

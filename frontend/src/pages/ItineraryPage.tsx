@@ -316,8 +316,9 @@ export function ItineraryPage({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top mode switcher & Add button */}
+    // 底部留白，最後一張卡片的按鈕才不會被浮動的 ＋ 蓋住
+    <div className={`space-y-4 ${viewMode !== 'stays' ? 'pb-16' : ''}`}>
+      {/* Top mode switcher */}
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-xl bg-ink-200/70 p-1 text-xs font-semibold">
           {VIEW_MODES.map(({ key, label }) => (
@@ -337,20 +338,25 @@ export function ItineraryPage({
           ))}
         </div>
 
-        {viewMode !== 'stays' && (
+      </div>
+
+      {/* 浮動新增鈕：固定在畫面右下，捲到哪都按得到 */}
+      {viewMode !== 'stays' && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl justify-end px-4 safe-bottom">
           <button
             type="button"
+            aria-label="新增行程"
+            title="新增行程"
             onClick={() => {
               setEditingItem(null);
               setModalOpen(true);
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-800"
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-ink-950/25 transition hover:bg-brand-800 active:scale-95"
           >
-            <Plus className="h-4 w-4" />
-            新增行程
+            <Plus className="h-7 w-7" />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Dual Timezone Bar */}
       {viewMode !== 'stays' && (
@@ -515,7 +521,7 @@ export function ItineraryPage({
                 Day {selectedDay} 還沒有排定行程
               </p>
               <p className="mb-4 text-xs text-ink-500">
-                點擊右上角「新增行程」，或到「地圖」分頁從推薦景點池一鍵加入。
+                點擊右下角的 ＋，或到「地圖」分頁從推薦景點池一鍵加入。
               </p>
               <button
                 type="button"

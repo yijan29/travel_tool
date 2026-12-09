@@ -87,6 +87,7 @@ export function App() {
     activeNotes,
     createNote,
     updateNote,
+    updateNotesBatch,
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
@@ -355,6 +356,7 @@ export function App() {
             notes={activeNotes.filter((n) => n.type !== 'phrase')}
             onCreate={createNote}
             onUpdate={updateNote}
+            onReorder={updateNotesBatch}
             onDelete={deleteNote}
             onUploadImage={uploadNoteImage}
           />

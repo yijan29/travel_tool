@@ -25,6 +25,8 @@ interface NoteFormModalProps {
   /** 編輯時帶入原本的項目；新增時為 null */
   editing: NoteItem | null;
   defaultCurrency: string;
+  /** 購物清單：旅程的匯率（1 外幣 = ? 台幣），用來換算大約台幣 */
+  exchangeRate?: number;
   /** 購物清單：已經用過的地點，給輸入框下拉建議 */
   placeSuggestions?: string[];
   /** 購物清單：在某個地點底下按新增時，預先帶入地點 */
@@ -83,6 +85,7 @@ export function NoteFormModal({
   kind,
   editing,
   defaultCurrency,
+  exchangeRate = 0,
   placeSuggestions = [],
   defaultPlace = '',
   onClose,
@@ -312,6 +315,19 @@ export function NoteFormModal({
                   {draft.currency || defaultCurrency}
                 </div>
               </div>
+              {(() => {
+                const cur = draft.currency || defaultCurrency;
+                const amount = Number(priceText);
+                if (!(amount > 0) || cur === 'TWD') return null;
+                const rateOk = cur === defaultCurrency && exchangeRate > 0;
+                return (
+                  <p className="-mt-1 px-1 font-mono text-xs font-bold text-brand-700" aria-live="polite">
+                    {rateOk
+                      ? `≈ NT$ ${Math.round(amount * exchangeRate).toLocaleString()}`
+                      : '旅程還沒設定匯率，無法換算台幣'}
+                  </p>
+                );
+              })()}
               <input
                 type="text"
                 value={draft.note}

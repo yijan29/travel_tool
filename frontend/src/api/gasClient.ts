@@ -156,6 +156,7 @@ function normalizeChecklist(
     is_packed: toBoolean(item.is_packed),
     note: String(item.note || ''),
     packed_by: String(item.packed_by || ''),
+    owner: String(item.owner || ''),
   }));
 }
 
@@ -181,6 +182,10 @@ function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): 
       is_done: toBoolean(item.is_done),
       created_at: String(item.created_at || ''),
       owner: String(item.owner || ''),
+      sort_order:
+        item.sort_order === '' || item.sort_order == null || Number.isNaN(Number(item.sort_order))
+          ? null
+          : Number(item.sort_order),
     }))
     .filter((n) => NOTE_TYPES.includes(n.type));
 }

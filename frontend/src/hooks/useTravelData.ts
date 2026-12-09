@@ -102,7 +102,7 @@ function toItineraryRow(item: ItineraryItem): Record<string, unknown> {
 
 /** 手帳圖片也是一格、換行分隔 */
 function toNoteRow(item: NoteItem): Record<string, unknown> {
-  return { ...item, images: (item.images ?? []).join('\n') };
+  return { ...item, images: (item.images ?? []).join('\n'), sort_order: item.sort_order ?? '' };
 }
 
 export function useTravelData() {
@@ -815,6 +815,18 @@ export function useTravelData() {
     [data, persist, syncMutation]
   );
 
+  const updateNotesBatch = useCallback(
+    async (changed: NoteItem[]) => {
+      if (changed.length === 0) return;
+      const byId = new Map(changed.map((n) => [n.id, n]));
+      persist({ ...data, notes: (data.notes ?? []).map((n) => byId.get(n.id) ?? n) });
+      for (const item of changed) {
+        await syncMutation('Notes', 'update', toNoteRow(item));
+      }
+    },
+    [data, persist, syncMutation]
+  );
+
   const deleteNote = useCallback(
     async (id: string) => {
       persist({ ...data, notes: (data.notes ?? []).filter((n) => n.id !== id) });
@@ -905,6 +917,7 @@ export function useTravelData() {
     activeNotes,
     createNote,
     updateNote,
+    updateNotesBatch,
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
