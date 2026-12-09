@@ -1,7 +1,7 @@
 import { Check, Copy, Maximize2, Navigation, X } from 'lucide-react';
 import { useState } from 'react';
 import type { AccommodationItem } from '../types/travel';
-import { buildGoogleMapsDirectionsUrl } from '../utils/geo';
+import { NavLink } from './NavLink';
 
 interface DriverCardModalProps {
   accommodation: AccommodationItem;
@@ -21,13 +21,13 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
     }
   };
 
-  const navUrl = buildGoogleMapsDirectionsUrl({
+  const navOptions = {
     destinationName: accommodation.local_address || accommodation.hotel_name,
     destinationLat: accommodation.lat,
     destinationLng: accommodation.lng,
     travelMode: 'driving',
     launchNavigation: true,
-  });
+  } as const;
 
   return (
     <div
@@ -77,15 +77,13 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
           {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
           {copied ? '已複製地址' : '複製當地地址'}
         </button>
-        <a
-          href={navUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+        <NavLink
+          options={navOptions}
           className="flex items-center justify-center gap-2 rounded-2xl bg-brand-600 py-3.5 text-sm font-semibold text-white hover:bg-brand-500"
         >
           <Navigation className="h-4 w-4" />
           開啟車用導航
-        </a>
+        </NavLink>
       </div>
     </div>
   );

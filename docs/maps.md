@@ -1,0 +1,179 @@
+# Google Map 與 Naver Map 運用說明
+
+本文件說明旅遊工具中地圖相關功能如何使用 Google Map 與 Naver Map，包含用到的 API、連結格式、導航切換邏輯與限制。
+
+## 目錄
+
+- [功能總覽](#功能總覽)
+- [Google Maps JavaScript API](#google-maps-javascript-api)
+- [Google Maps URLs](#google-maps-urls)
+- [Naver Map URL Scheme](#naver-map-url-scheme)
+- [導航 App 切換](#導航-app-切換)
+- [限制與注意事項](#限制與注意事項)
+- [相關檔案](#相關檔案)
+
+## 功能總覽
+
+| 用途 | 使用的服務 | 需要 API key | 計費 |
+| :--- | :--- | :---: | :---: |
+| 地圖頁的互動地圖、圖釘、路線折線 | Google Maps JavaScript API | ✅ | ✅ |
+| 地標資訊（開啟地點資訊卡） | Google Maps URLs（Search） | ❌ | ❌ |
+| 導航按鈕（選 Google 時） | Google Maps URLs（Directions） | ❌ | ❌ |
+| 導航按鈕（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
+
+沒有使用的服務：Google Places、Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
+
+- 兩點距離由前端 `calculateDistanceKm`（Haversine 公式）計算直線距離。
+- 爬蟲取得座標用的是 Nominatim（OpenStreetMap），不是 Google Geocoding。
+
+## Google Maps JavaScript API
+
+只用在地圖頁 `frontend/src/pages/MapPoiPage.tsx`，透過套件 `@vis.gl/react-google-maps` 載入。
+
+| 元件或類別 | 用途 |
+| :--- | :--- |
+| `APIProvider` | 帶入 API key 載入 Maps JavaScript API |
+| `Map` | 互動地圖本體 |
+| `AdvancedMarker` + `Pin` | 藍色編號圖釘（當日行程）、橘色圖釘（推薦景點） |
+| `InfoWindow` | 點圖釘後的資訊視窗 |
+| `Polyline` + `google.maps.SymbolPath` | 當日行程的路線與方向箭頭 |
+| `google.maps.LatLngBounds` | 自動縮放到能看見所有點 |
+
+### 環境變數
+
+| 變數 | 說明 |
+| :--- | :--- |
+| `VITE_GOOGLE_MAPS_API_KEY` | API key，未設定時地圖頁會顯示設定提示 |
+| `VITE_GOOGLE_MAPS_MAP_ID` | Map ID，`AdvancedMarker` 必須要有；未設定時用 `DEMO_MAP_ID` |
+
+### Google Cloud 設定
+
+1. 啟用 **Maps JavaScript API**。
+2. 在 Map Management 建立一個 Map ID（類型 JavaScript）。
+3. API key 設定 HTTP referrer 限制為部署網域，並把 API 限制為只允許 Maps JavaScript API。
+
+## Google Maps URLs
+
+不需要 API key，打開網址等於在 Google Maps 搜尋框輸入文字。產生網址的函式都在 `frontend/src/utils/geo.ts`。
+
+### Search 地點資訊卡
+
+```text
+https://www.google.com/maps/search/?api=1&query=<地名或 lat,lng>
+```
+
+- 搜尋結果唯一時，直接打開地點資訊卡（照片、營業時間、評論）。
+- 用座標搜尋只會插一根圖釘並顯示 Plus Code，所以程式優先用地名。
+- 函式：`buildGoogleMapsSearchUrl`、`resolveFriendlyPlaceUrl`。
+
+### Directions 路線與導航
+
+```text
+https://www.google.com/maps/dir/?api=1&origin=<起點>&destination=<終點>&travelmode=transit
+```
+
+| 參數 | 說明 |
+| :--- | :--- |
+| `origin` | 起點地名；省略時從目前位置出發 |
+| `destination` | 終點地名，沒有地名時用 `lat,lng` |
+| `travelmode` | `transit`、`walking`、`driving` |
+| `dir_action=navigate` | 沒有起點時加上，手機會直接開始導航 |
+
+函式：`buildGoogleMapsDirectionsUrl`。
+
+### 地名整理規則
+
+送出前由 `normalizePlaceQuery` 先整理地名：
+
+1. 含「→」時只取最後一段，例如「返回西面取行李 → 金海國際機場」變成「金海國際機場」。
+2. 含 `&` 或 `+` 類符號時只取第一個地標。
+3. 括號與斜線換成空白。
+4. 有 `regionHint`（例如「釜山」）且地名中沒有時，加在最前面，避免搜到其他國家的同名地點。
+
+若行程已存了非座標的 Google Maps 連結，會優先沿用其中的 `query`（`extractPlaceQueryFromMapsUrl`）。
+
+## Naver Map URL Scheme
+
+Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必須帶 `appname`，本專案帶入網站的 origin。產生網址的函式是 `frontend/src/utils/mapApp.ts` 的 `buildNaverMapLinks`。
+
+| 情況 | App 網址 |
+| :--- | :--- |
+| 有目的地座標，大眾運輸 | `nmap://route/public?slat&slng&sname&dlat&dlng&dname&appname` |
+| 有目的地座標，步行 | `nmap://route/walk?...` |
+| 有目的地座標，開車且從目前位置出發 | `nmap://navigation?dlat&dlng&dname&appname`（直接進入車用導航） |
+| 沒有目的地座標 | `nmap://search?query=<地名>&appname` |
+
+- 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶；省略時 Naver 從目前位置出發。
+- 網頁版備援一律用搜尋頁 `https://map.naver.com/p/search/<地名>`。Naver 沒有公開網頁版路線網址的格式，所以不自行拼湊。
+
+## 導航 App 切換
+
+使用者可在畫面上切換導航要開 Google 或 Naver，選擇存在 localStorage（key：`my_travel_pwa_map_app_v1`），預設為 Google。切換鈕位置：
+
+- 行程頁：上方「單日時間軸、每週總覽、住宿」那一排右側。
+- 地圖頁：推薦景點池標題旁。
+
+所有導航按鈕都改用 `NavLink` 元件，依目前選擇產生網址：
+
+| 按鈕 | 位置 | 模式 |
+| :--- | :--- | :--- |
+| 從上一站導航、從飯店出發 | 行程頁 | 大眾運輸，帶起點 |
+| 目前位置導航 | 行程頁 | 大眾運輸，從目前位置 |
+| 導航回飯店 | 住宿 | 大眾運輸，從目前位置 |
+| 開啟車用導航 | 司機大字卡 | 開車，從目前位置 |
+| 導航 | 地圖頁景點卡 | 大眾運輸，帶當日最後一站為起點 |
+
+「地標資訊」與地圖頁的外部連結按鈕固定開 Google，因為 Google 地點卡有評論與營業時間。
+
+### 點擊導航按鈕的流程
+
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#FFFFFF',
+    'lineColor': '#64748B',
+    'fontFamily': 'Inter, system-ui, sans-serif'
+  }
+}}%%
+flowchart TD
+    classDef startEnd fill:#0F172A,stroke:#0F172A,color:#FFFFFF,stroke-width:2px,rx:10px;
+    classDef process fill:#F8FAFC,stroke:#CBD5E1,color:#1E293B,stroke-width:2px,rx:8px;
+    classDef decision fill:#FEF3C7,stroke:#F59E0B,color:#78350F,stroke-width:2px;
+    classDef success fill:#DCFCE7,stroke:#22C55E,color:#14532D,stroke-width:2px,rx:8px;
+
+    Start(["點擊導航按鈕"]):::startEnd --> App{"目前選擇的地圖 App?"}:::decision
+    App -->|"Google"| G["開啟 Google Maps Directions 網址"]:::success
+    App -->|"Naver"| Device{"是手機嗎?"}:::decision
+    Device -->|"否"| Web["新分頁開 Naver 網頁版搜尋"]:::success
+    Device -->|"是"| Coord{"目的地有座標?"}:::decision
+    Coord -->|"有"| Route["開 nmap://route 或 nmap://navigation"]:::process
+    Coord -->|"沒有"| Search["開 nmap://search"]:::process
+    Route --> Wait{"1.5 秒後畫面仍在前景?"}:::decision
+    Search --> Wait
+    Wait -->|"否，已切到 App"| Done(["Naver Map App 開啟"]):::success
+    Wait -->|"是，沒裝 App"| Web
+```
+
+## 限制與注意事項
+
+- **Naver 規劃路線一定要有座標。** 沒有座標的地點只能用地名搜尋；起點沒有座標時會改從目前位置出發。
+- **中文地名在 Naver 可能搜不到。** 有座標時 App 直接用座標不受影響；退回搜尋時，用韓文地名比較準確。
+- **Naver 網頁版只做到搜尋地點**，不會直接畫出路線。
+- **iOS 未安裝 Naver Map 時**，Safari 可能先跳出「無法開啟網頁」的提示，1.5 秒後才轉到網頁版。
+- **Google Maps 在韓國** 只支援大眾運輸路線，步行與開車導航不完整，這是在韓國旅遊時建議切換到 Naver 的主要原因。
+
+## 相關檔案
+
+| 檔案 | 內容 |
+| :--- | :--- |
+| `frontend/src/utils/geo.ts` | 距離計算、地名整理、Google Maps URLs 產生 |
+| `frontend/src/utils/mapApp.ts` | 導航 App 偏好、Naver 連結產生、開啟 App 與備援 |
+| `frontend/src/components/NavLink.tsx` | 依偏好開啟 Google 或 Naver 的導航按鈕 |
+| `frontend/src/components/MapAppToggle.tsx` | Google 與 Naver 切換鈕 |
+| `frontend/src/pages/MapPoiPage.tsx` | Google Maps JavaScript API 互動地圖 |
+
+參考資料：
+
+- [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
+- [NAVER Cloud Maps URL Scheme](https://guide.ncloud-docs.com/docs/en/maps-url-scheme)

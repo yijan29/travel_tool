@@ -33,6 +33,8 @@ import {
   TrainFront,
   Trash2,
 } from 'lucide-react';
+import { MapAppToggle } from '../components/MapAppToggle';
+import { NavLink } from '../components/NavLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
 import { ItineraryModal } from '../components/ItineraryModal';
 import type {
@@ -43,7 +45,7 @@ import type {
 } from '../types/travel';
 import { AccommodationsPage } from './AccommodationsPage';
 import {
-  buildGoogleMapsDirectionsUrl,
+  type DirectionsOptions,
   resolveFriendlyPlaceUrl,
   resolveReadablePlaceName,
 } from '../utils/geo';
@@ -337,7 +339,7 @@ export function ItineraryPage({
             </button>
           ))}
         </div>
-
+        <MapAppToggle />
       </div>
 
       {/* 浮動新增鈕：固定在畫面右下，捲到哪都按得到 */}
@@ -567,23 +569,26 @@ export function ItineraryPage({
                     : undefined;
                 const autoOriginLabel = prev ? '從上一站導航' : '從飯店出發';
 
-                const routeFromPrevUrl = autoOriginName
-                  ? buildGoogleMapsDirectionsUrl({
+                const autoOrigin = prev ?? dayHotel;
+                const routeFromPrev: DirectionsOptions | null = autoOriginName
+                  ? {
                       originName: autoOriginName,
+                      originLat: autoOrigin?.lat,
+                      originLng: autoOrigin?.lng,
                       destinationName: currentPlaceName,
                       destinationLat: item.lat,
                       destinationLng: item.lng,
                       travelMode: 'transit',
-                    })
+                    }
                   : null;
 
-                const currentLocationNavUrl = buildGoogleMapsDirectionsUrl({
+                const currentLocationNav: DirectionsOptions = {
                   destinationName: currentPlaceName,
                   destinationLat: item.lat,
                   destinationLng: item.lng,
                   travelMode: 'transit',
                   launchNavigation: true,
-                });
+                };
 
                 const placeInfoUrl = resolveFriendlyPlaceUrl(
                   item.maps_url,
@@ -711,27 +716,23 @@ export function ItineraryPage({
 
 
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            {routeFromPrevUrl && (
-                              <a
-                                href={routeFromPrevUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                            {routeFromPrev && (
+                              <NavLink
+                                options={routeFromPrev}
                                 className="inline-flex items-center gap-1 rounded-xl bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
                               >
                                 <Route className="h-3.5 w-3.5" />
                                 {autoOriginLabel}
-                              </a>
+                              </NavLink>
                             )}
-                            <a
-                              href={currentLocationNavUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <NavLink
+                              options={currentLocationNav}
                               title="使用手機目前 GPS 位置直接開始導航"
                               className="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100"
                             >
                               <Navigation className="h-3.5 w-3.5" />
                               目前位置導航
-                            </a>
+                            </NavLink>
                             <a
                               href={placeInfoUrl}
                               target="_blank"

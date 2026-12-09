@@ -16,7 +16,7 @@ import {
 import { DriverCardModal } from '../components/DriverCardModal';
 import { ImagePickerField, ImageThumbStrip } from '../components/ImageAttachments';
 import type { AccommodationItem } from '../types/travel';
-import { buildGoogleMapsDirectionsUrl } from '../utils/geo';
+import { NavLink } from '../components/NavLink';
 
 interface AccommodationsPageProps {
   accommodations: AccommodationItem[];
@@ -244,13 +244,13 @@ export function AccommodationsPage({
       ) : (
         <div className="space-y-3.5">
           {accommodations.map((acc) => {
-            const navUrl = buildGoogleMapsDirectionsUrl({
+            const navOptions = {
               destinationName: acc.local_address || acc.hotel_name,
               destinationLat: acc.lat,
               destinationLng: acc.lng,
               travelMode: 'transit',
               launchNavigation: true,
-            });
+            } as const;
             return (
               <article
                 key={acc.id}
@@ -373,15 +373,13 @@ export function AccommodationsPage({
                       <Maximize2 className="h-4 w-4" />
                       給司機看（大字卡）
                     </button>
-                    <a
-                      href={navUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <NavLink
+                      options={navOptions}
                       className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-2.5 text-xs font-semibold text-white hover:bg-brand-800"
                     >
                       <Navigation className="h-4 w-4" />
                       導航回飯店
-                    </a>
+                    </NavLink>
                   </div>
                 </div>
               </article>

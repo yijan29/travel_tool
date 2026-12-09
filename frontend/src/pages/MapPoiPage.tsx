@@ -18,9 +18,10 @@ import {
   PlusCircle,
   Sparkles,
 } from 'lucide-react';
+import { MapAppToggle } from '../components/MapAppToggle';
+import { NavLink } from '../components/NavLink';
 import type { ItineraryItem, PoiItem, TripItem } from '../types/travel';
 import {
-  buildGoogleMapsDirectionsUrl,
   calculateDistanceKm,
   formatDistance,
   resolveFriendlyPlaceUrl,
@@ -416,9 +417,7 @@ export function MapPoiPage({
             <Sparkles className="h-4 w-4 text-amber-500" />
             {activeTrip.destination || activeTrip.name} 推薦景點池（{filteredPois.length}）
           </h2>
-          <span className="font-mono text-[11px] text-ink-400">
-            pois/{activeTrip.id}.json
-          </span>
+          <MapAppToggle className="shrink-0" />
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -506,23 +505,23 @@ export function MapPoiPage({
                     <PlusCircle className="h-4 w-4" />
                     一鍵加入 Day {selectedDay}
                   </button>
-                  <a
-                    href={buildGoogleMapsDirectionsUrl({
+                  <NavLink
+                    options={{
                       originName: dayItinerary[dayItinerary.length - 1]?.title,
+                      originLat: dayItinerary[dayItinerary.length - 1]?.lat,
+                      originLng: dayItinerary[dayItinerary.length - 1]?.lng,
                       destinationName: poi.name,
                       destinationLat: poi.lat,
                       destinationLng: poi.lng,
                       regionHint: poi.city_or_area,
                       travelMode: 'transit',
                       launchNavigation: dayItinerary.length === 0,
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    }}
                     className="inline-flex items-center gap-1 rounded-xl border border-ink-200 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
                   >
                     <Navigation className="h-3.5 w-3.5 text-brand-700" />
                     導航
-                  </a>
+                  </NavLink>
                   <a
                     href={resolveFriendlyPlaceUrl(
                       poi.google_maps_url,

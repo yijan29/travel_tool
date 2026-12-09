@@ -158,11 +158,14 @@ export function resolveFriendlyPlaceUrl(
   return buildGoogleMapsSearchUrl(placeName, lat, lng, regionHint);
 }
 
-interface DirectionsOptions {
+export interface DirectionsOptions {
   destinationName: string;
   destinationLat?: number | null;
   destinationLng?: number | null;
   originName?: string;
+  /** 起點座標：Google 不需要（用地名），Naver 規劃路線時需要 */
+  originLat?: number | null;
+  originLng?: number | null;
   regionHint?: string;
   travelMode?: 'transit' | 'walking' | 'driving';
   launchNavigation?: boolean;
