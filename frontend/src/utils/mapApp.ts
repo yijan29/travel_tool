@@ -78,10 +78,12 @@ export interface NaverLinks {
 
 /**
  * Naver Map 導航連結。
- * Naver 的路線一定要有目的地座標；沒有座標時改用地名搜尋。
+ * Naver 的路線一定要有目的地座標，名稱只當路線上的標籤；沒有座標時改用文字搜尋。
  * 起點沒有座標時省略，Naver 會從目前位置出發。
+ * searchText：需要文字搜尋時用的字（韓文地址），沒給就用目的地名稱。
  */
-export function buildNaverMapLinks({
+export function buildNaverMapLinks(
+  {
   destinationName,
   destinationLat,
   destinationLng,
@@ -91,13 +93,16 @@ export function buildNaverMapLinks({
   regionHint,
   travelMode = 'transit',
   launchNavigation = false,
-}: DirectionsOptions): NaverLinks {
+  }: DirectionsOptions,
+  searchText?: string
+): NaverLinks {
   const appname = window.location.origin;
   const destName = normalizePlaceQuery(destinationName, regionHint) || destinationName;
-  const webUrl = naverSearchWebUrl(destName);
+  const query = searchText || destName;
+  const webUrl = naverSearchWebUrl(query);
 
   if (!hasCoord(destinationLat, destinationLng)) {
-    const params = new URLSearchParams({ query: destName, appname });
+    const params = new URLSearchParams({ query, appname });
     return { appUrl: `nmap://search?${toNaverQuery(params)}`, webUrl };
   }
 
@@ -137,16 +142,23 @@ function naverSearchWebUrl(query: string): string {
     : 'https://map.naver.com/';
 }
 
-/** Naver 地點資訊：有座標就在該點顯示地點，沒有座標用地名搜尋 */
-export function buildNaverPlaceLinks({ name, lat, lng, mapsUrl, regionHint }: PlaceOptions): NaverLinks {
+/**
+ * Naver 地點資訊：有座標就在該點插針（名稱當標籤），沒有座標用文字搜尋。
+ * searchText：需要文字搜尋時用的字（韓文地址），沒給就用地名。
+ */
+export function buildNaverPlaceLinks(
+  { name, lat, lng, mapsUrl, regionHint }: PlaceOptions,
+  searchText?: string
+): NaverLinks {
   const appname = window.location.origin;
-  const query = resolveReadablePlaceName(name, mapsUrl, regionHint) || name;
+  const label = resolveReadablePlaceName(name, mapsUrl, regionHint) || name;
+  const query = searchText || label;
   const webUrl = naverSearchWebUrl(query);
   if (hasCoord(lat, lng)) {
     const params = new URLSearchParams({
       lat: String(lat),
       lng: String(lng),
-      name: query,
+      name: label,
       appname,
     });
     return { appUrl: `nmap://place?${toNaverQuery(params)}`, webUrl };
@@ -173,8 +185,9 @@ function isMobileDevice(): boolean {
 }
 
 /**
- * 先用 Google 把目的地（和起點）查成韓文名稱與座標，再組 Naver 導航連結。
- * 原本就有的座標優先；查不到時沿用原本的地名。
+ * 先用 Google 把目的地（和起點）查成韓文名稱、地址與座標，再組 Naver 導航連結。
+ * 路線靠座標（原本就有的座標優先），韓文名稱當標籤；要文字搜尋時用韓文地址。
+ * 查不到時沿用原本的地名。
  */
 export async function resolveNaverMapLinks(options: DirectionsOptions): Promise<NaverLinks> {
   const destQuery = normalizePlaceQuery(options.destinationName, options.regionHint);
@@ -195,18 +208,21 @@ export async function resolveNaverMapLinks(options: DirectionsOptions): Promise<
     originName: origin?.name ?? (originQuery || options.originName),
     originLat: options.originLat ?? origin?.lat,
     originLng: options.originLng ?? origin?.lng,
-  });
+  }, dest?.address ?? undefined);
 }
 
-/** 先用 Google 查出韓文名稱與座標，再組 Naver 地點連結 */
+/** 先用 Google 查出韓文名稱、地址與座標，再組 Naver 地點連結（文字搜尋時用地址） */
 export async function resolveNaverPlaceLinks(place: PlaceOptions): Promise<NaverLinks> {
   const query = resolveReadablePlaceName(place.name, place.mapsUrl, place.regionHint);
   const found = await lookupKoreanPlace(query);
-  return buildNaverPlaceLinks({
-    name: found?.name ?? (query || place.name),
-    lat: place.lat ?? found?.lat,
-    lng: place.lng ?? found?.lng,
-  });
+  return buildNaverPlaceLinks(
+    {
+      name: found?.name ?? (query || place.name),
+      lat: place.lat ?? found?.lat,
+      lng: place.lng ?? found?.lng,
+    },
+    found?.address ?? undefined
+  );
 }
 
 /**

@@ -21,7 +21,7 @@
 | 地標資訊、地點連結（選 Google 時） | Google Maps URLs（Search） | ❌ | ❌ |
 | 導航按鈕（選 Google 時） | Google Maps URLs（Directions） | ❌ | ❌ |
 | 導航按鈕、地標資訊（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
-| 選 Naver 時把中文地名查成韓文名稱與座標 | Google Places API (New) Text Search（JS 的 `Place.searchByText`） | ✅ | ✅ |
+| 選 Naver 時把中文地名查成韓文名稱、地址與座標 | Google Places API (New) Text Search（JS 的 `Place.searchByText`） | ✅ | ✅ |
 
 沒有使用的服務：Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
 
@@ -111,30 +111,38 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 
 | 情況 | App 網址 |
 | :--- | :--- |
-| 有座標 | `nmap://place?lat&lng&name&appname`（在該點顯示地點） |
-| 沒有座標 | `nmap://search?query=<地名>&appname` |
+| 有座標 | `nmap://place?lat&lng&name&appname`（在該點插針，名稱當標籤） |
+| 沒有座標 | `nmap://search?query=<韓文地址或地名>&appname` |
 
 - 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶，省略時 Naver 從目前位置出發。
 - 網頁版備援一律用搜尋頁 `https://map.naver.com/p/search/<地名>`。Naver 沒有公開網頁版路線網址的格式，所以不自行拼湊。
 
 ## 先用 Google 查韓文地名
 
-Naver 直接用中文地名搜尋常常找不到地點，所以選 Naver 時，點擊導航或地點連結後會先用 Google 查一次，再把結果帶去 Naver。程式在 `frontend/src/utils/placeLookup.ts` 的 `lookupKoreanPlace`。
+Naver 用中文地名搜尋常常找不到地點，就算換成 Google 的韓文店名，也可能因為寫法不同而搜不到。所以選 Naver 時，點擊導航或地點連結後會先用 Google 查一次，再依情況決定怎麼帶去 Naver。程式在 `frontend/src/utils/placeLookup.ts` 的 `lookupKoreanPlace`。
 
 1. 先用與 Google 連結相同的整理後地名（含 `regionHint`）當查詢字串。
-2. 呼叫 `Place.searchByText`，`language` 設為 `ko`，只取第一筆的 `displayName` 與 `location`。
-3. Naver 的地名改用 Google 回傳的韓文名稱。座標以行程原本存的為主，沒有座標時才用 Google 查到的。
-4. 結果存在 localStorage（key：`my_travel_pwa_place_ko_v1`），同一個地名只查一次，之後不再計費。
+2. 呼叫 `Place.searchByText`，`language` 設為 `ko`，只取第一筆的 `displayName`、`formattedAddress` 與 `location`。地址開頭的「대한민국」會去掉。
+3. 結果存在 localStorage（key：`my_travel_pwa_place_ko_v2`），同一個地名只查一次，之後不再計費。舊版只存名稱的 `my_travel_pwa_place_ko_v1` 會自動清掉。
+
+查到之後，名稱、地址、座標的用法：
+
+| 情況 | 怎麼找到地點 | 顯示的名稱 |
+| :--- | :--- | :--- |
+| Naver App 導航路線 | 座標 | 韓文名稱 |
+| Naver App 地標資訊（有座標） | 座標插針 | 韓文名稱 |
+| Naver 網頁版、App 沒有座標 | 用**韓文地址**搜尋，沒有地址才用韓文名稱 | 不適用 |
+
+座標以行程原本存的為主，沒有座標時才用 Google 查到的。文字搜尋改用地址，是因為 Naver 搜地址幾乎一定找得到。代價是打開的是那個地址，不是 Naver 的店家頁，同一棟樓有多家店時要自己在地圖上點。
 
 以下情況不查 Google，直接用原本的地名：
 
-- 地名本身已含韓文。
 - 沒有設定 `VITE_GOOGLE_MAPS_API_KEY`（例如本機開發沒有 `.env`）。
 - 查詢失敗、查不到，或超過 2.5 秒沒有回應。
 
 Maps JavaScript API 由 `@googlemaps/js-api-loader` 載入，與地圖頁的 `@vis.gl/react-google-maps` 共用同一份，不會重複載入。
 
-計費方面，Text Search 取 `displayName` 與 `location` 屬於 Text Search Pro 等級，每個不同的地名只在第一次點擊時計費一次。
+計費方面，Text Search 取 `displayName`、`formattedAddress` 與 `location` 屬於 Text Search Pro 等級（多取地址不會升級），每個不同的地名只在第一次點擊時計費一次。
 
 ## 導航 App 切換
 
@@ -163,7 +171,7 @@ Maps JavaScript API 由 `@googlemaps/js-api-loader` 載入，與地圖頁的 `@v
 | 外部連結圖示 | 地圖頁景點卡 |
 | 地點標籤 | 手帳頁的筆記、購物清單的地點標題 |
 
-選 Naver 時，地點連結有座標就直接在地圖上顯示該點，沒有座標（例如手帳頁只填了地名）就用地名搜尋。手帳頁沒有切換鈕，跟著行程頁或地圖頁的選擇走。
+選 Naver 時，地點連結有座標就直接在地圖上插針，沒有座標（例如手帳頁只填了地名）就用 Google 查到的韓文地址搜尋。手帳頁沒有切換鈕，跟著行程頁或地圖頁的選擇走。
 
 ### 點擊導航按鈕的流程
 
@@ -184,12 +192,12 @@ flowchart TD
 
     Start(["點擊導航按鈕"]):::startEnd --> App{"目前選擇的地圖 App?"}:::decision
     App -->|"Google"| G["開啟 Google Maps Directions 網址"]:::success
-    App -->|"Naver"| Lookup["用 Google 查韓文名稱與座標<br/>已快取或已是韓文則略過"]:::process
+    App -->|"Naver"| Lookup["用 Google 查韓文名稱、地址與座標<br/>已快取則略過"]:::process
     Lookup --> Device{"是手機嗎?"}:::decision
-    Device -->|"否"| Web["新分頁開 Naver 網頁版搜尋"]:::success
+    Device -->|"否"| Web["新分頁開 Naver 網頁版<br/>用韓文地址搜尋"]:::success
     Device -->|"是"| Coord{"目的地有座標?"}:::decision
     Coord -->|"有"| Route["開 nmap://route 或 nmap://navigation"]:::process
-    Coord -->|"沒有"| Search["開 nmap://search"]:::process
+    Coord -->|"沒有"| Search["開 nmap://search<br/>用韓文地址搜尋"]:::process
     Route --> Wait{"1.5 秒後畫面仍在前景?"}:::decision
     Search --> Wait
     Wait -->|"否，已切到 App"| Done(["Naver Map App 開啟"]):::success
@@ -198,8 +206,9 @@ flowchart TD
 
 ## 限制與注意事項
 
-- **Naver 規劃路線一定要有座標。** 沒有座標的地點只能用地名搜尋，起點沒有座標時會改從目前位置出發。
-- **中文地名在 Naver 搜不到。** 因此會先用 Google 查韓文名稱，查不到時才用原本的地名，這時用韓文地名比較準確。
+- **Naver 規劃路線一定要有座標。** 行程與 Google 都沒有座標的地點只能用文字搜尋，起點沒有座標時會改從目前位置出發。
+- **中文地名在 Naver 搜不到，Google 的韓文店名也不一定搜得到。** 因此文字搜尋改用 Google 查到的韓文地址。Google 也查不到時才用原本的地名，這時用韓文地名比較準確。
+- **用地址搜尋看不到店家頁。** 打開的是地址位置，要看 Naver 的評論或營業時間，需要自己在地圖上點那家店。
 - **第一次點擊某個地名會稍慢**，因為要等 Google 查詢（最多 2.5 秒），之後同一個地名走快取。
 - **Naver 網頁版只做到搜尋地點**，不會直接畫出路線。
 - **iOS 未安裝 Naver Map 時**，Safari 可能先跳出「無法開啟網頁」的提示，1.5 秒後才轉到網頁版。
