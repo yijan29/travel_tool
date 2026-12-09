@@ -33,6 +33,7 @@ import {
   TrainFront,
   Trash2,
 } from 'lucide-react';
+import { PlaceLink } from '../components/PlaceLink';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
@@ -46,7 +47,6 @@ import type {
 import { AccommodationsPage } from './AccommodationsPage';
 import {
   type DirectionsOptions,
-  resolveFriendlyPlaceUrl,
   resolveReadablePlaceName,
 } from '../utils/geo';
 import {
@@ -590,13 +590,6 @@ export function ItineraryPage({
                   launchNavigation: true,
                 };
 
-                const placeInfoUrl = resolveFriendlyPlaceUrl(
-                  item.maps_url,
-                  item.title,
-                  item.lat,
-                  item.lng
-                );
-
                 return (
                   <SortableRow key={item.id} id={item.id}>
                   {(handle) => (
@@ -733,16 +726,19 @@ export function ItineraryPage({
                               <Navigation className="h-3.5 w-3.5" />
                               目前位置導航
                             </NavLink>
-                            <a
-                              href={placeInfoUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <PlaceLink
+                              place={{
+                                name: item.title,
+                                lat: item.lat,
+                                lng: item.lng,
+                                mapsUrl: item.maps_url,
+                              }}
                               className="inline-flex items-center gap-1 rounded-xl border border-ink-200 px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50"
                             >
                               <Compass className="h-3.5 w-3.5 text-ink-400" />
                               地標資訊
                               <ExternalLink className="h-3 w-3 text-ink-400" />
-                            </a>
+                            </PlaceLink>
                             <div className="ml-auto flex items-center gap-1">
                               <button
                                 type="button"

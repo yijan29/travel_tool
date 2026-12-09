@@ -17,9 +17,9 @@
 | 用途 | 使用的服務 | 需要 API key | 計費 |
 | :--- | :--- | :---: | :---: |
 | 地圖頁的互動地圖、圖釘、路線折線 | Google Maps JavaScript API | ✅ | ✅ |
-| 地標資訊（開啟地點資訊卡） | Google Maps URLs（Search） | ❌ | ❌ |
+| 地標資訊、地點連結（選 Google 時） | Google Maps URLs（Search） | ❌ | ❌ |
 | 導航按鈕（選 Google 時） | Google Maps URLs（Directions） | ❌ | ❌ |
-| 導航按鈕（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
+| 導航按鈕、地標資訊（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
 
 沒有使用的服務：Google Places、Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
 
@@ -103,6 +103,13 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 | 有目的地座標，開車且從目前位置出發 | `nmap://navigation?dlat&dlng&dname&appname`（直接進入車用導航） |
 | 沒有目的地座標 | `nmap://search?query=<地名>&appname` |
 
+地標資訊連結由 `buildNaverPlaceLinks` 產生：
+
+| 情況 | App 網址 |
+| :--- | :--- |
+| 有座標 | `nmap://place?lat&lng&name&appname`（在該點顯示地點） |
+| 沒有座標 | `nmap://search?query=<地名>&appname` |
+
 - 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶，省略時 Naver 從目前位置出發。
 - 網頁版備援一律用搜尋頁 `https://map.naver.com/p/search/<地名>`。Naver 沒有公開網頁版路線網址的格式，所以不自行拼湊。
 
@@ -113,7 +120,9 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 - 行程頁：上方「單日時間軸、每週總覽、住宿」那一排右側。
 - 地圖頁：推薦景點池標題旁。
 
-所有導航按鈕都改用 `NavLink` 元件，依目前選擇產生網址：
+所有導航按鈕使用 `NavLink` 元件，所有地點連結使用 `PlaceLink` 元件，都依目前選擇產生網址。
+
+導航按鈕：
 
 | 按鈕 | 位置 | 模式 |
 | :--- | :--- | :--- |
@@ -123,7 +132,15 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 | 開啟車用導航 | 司機大字卡 | 開車，從目前位置 |
 | 導航 | 地圖頁景點卡 | 大眾運輸，帶當日最後一站為起點 |
 
-「地標資訊」與地圖頁的外部連結按鈕固定開 Google，因為 Google 地點卡有評論與營業時間。
+地點連結：
+
+| 連結 | 位置 |
+| :--- | :--- |
+| 地標資訊 | 行程頁每張行程卡 |
+| 外部連結圖示 | 地圖頁景點卡 |
+| 地點標籤 | 手帳頁的筆記、購物清單的地點標題 |
+
+選 Naver 時，地點連結有座標就直接在地圖上顯示該點，沒有座標（例如手帳頁只填了地名）就用地名搜尋。手帳頁沒有切換鈕，跟著行程頁或地圖頁的選擇走。
 
 ### 點擊導航按鈕的流程
 
@@ -168,8 +185,9 @@ flowchart TD
 | 檔案 | 內容 |
 | :--- | :--- |
 | `frontend/src/utils/geo.ts` | 距離計算、地名整理、Google Maps URLs 產生 |
-| `frontend/src/utils/mapApp.ts` | 導航 App 偏好、Naver 連結產生、開啟 App 與備援 |
+| `frontend/src/utils/mapApp.ts` | 導航 App 偏好、Naver 導航與地點連結產生、開啟 App 與備援 |
 | `frontend/src/components/NavLink.tsx` | 依偏好開啟 Google 或 Naver 的導航按鈕 |
+| `frontend/src/components/PlaceLink.tsx` | 依偏好開啟 Google 或 Naver 的地點資訊連結 |
 | `frontend/src/components/MapAppToggle.tsx` | Google 與 Naver 切換鈕 |
 | `frontend/src/pages/MapPoiPage.tsx` | Google Maps JavaScript API 互動地圖 |
 

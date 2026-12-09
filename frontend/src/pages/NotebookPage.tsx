@@ -28,6 +28,7 @@ import {
   Square,
   UserRound,
 } from 'lucide-react';
+import { PlaceLink } from '../components/PlaceLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
 import {
   NoteFormModal,
@@ -69,10 +70,6 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
-}
-
-function mapsSearchUrl(place: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 }
 
 /** 沒填或舊資料的購物項目都算「必買」 */
@@ -398,15 +395,13 @@ export function NotebookPage({
                   </ul>
                 )}
                 {n.place && (
-                  <a
-                    href={mapsSearchUrl(n.place)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <PlaceLink
+                    place={{ name: n.place }}
                     className="inline-flex max-w-full items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-[11px] font-bold text-ink-700 hover:bg-ink-200"
                   >
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">{n.place}</span>
-                  </a>
+                  </PlaceLink>
                 )}
               </article>
             );
@@ -426,15 +421,13 @@ export function NotebookPage({
                 {place === NO_PLACE ? (
                   <span className="text-xs font-bold text-ink-500">{place}</span>
                 ) : (
-                  <a
-                    href={mapsSearchUrl(place)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <PlaceLink
+                    place={{ name: place }}
                     className="inline-flex min-w-0 items-center gap-1 text-sm font-black text-ink-900 hover:text-brand-700"
                   >
                     <MapPin className="h-4 w-4 shrink-0 text-retro-red" />
                     <span className="truncate">{place}</span>
-                  </a>
+                  </PlaceLink>
                 )}
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span

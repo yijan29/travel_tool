@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { buildGoogleMapsDirectionsUrl, normalizePlaceQuery, type DirectionsOptions } from './geo';
+import {
+  buildGoogleMapsDirectionsUrl,
+  normalizePlaceQuery,
+  resolveFriendlyPlaceUrl,
+  resolveReadablePlaceName,
+  type DirectionsOptions,
+} from './geo';
 
 /** 使用者選擇用哪個地圖 App 導航 */
 export type MapApp = 'google' | 'naver';
@@ -79,9 +85,7 @@ export function buildNaverMapLinks({
 }: DirectionsOptions): NaverLinks {
   const appname = window.location.origin;
   const destName = normalizePlaceQuery(destinationName, regionHint) || destinationName;
-  const webUrl = destName
-    ? `https://map.naver.com/p/search/${encodeURIComponent(destName)}`
-    : 'https://map.naver.com/';
+  const webUrl = naverSearchWebUrl(destName);
 
   if (!hasCoord(destinationLat, destinationLng)) {
     const params = new URLSearchParams({ query: destName, appname });
@@ -107,6 +111,52 @@ export function buildNaverMapLinks({
       : `route/${NAVER_ROUTE_MODE[travelMode]}`;
 
   return { appUrl: `nmap://${action}?${params.toString()}`, webUrl };
+}
+
+export interface PlaceOptions {
+  name: string;
+  lat?: number | null;
+  lng?: number | null;
+  /** 已存的 Google Maps 連結（若有，Google 直接沿用；Naver 從中取地名） */
+  mapsUrl?: string;
+  regionHint?: string;
+}
+
+function naverSearchWebUrl(query: string): string {
+  return query
+    ? `https://map.naver.com/p/search/${encodeURIComponent(query)}`
+    : 'https://map.naver.com/';
+}
+
+/** Naver 地點資訊：有座標就在該點顯示地點，沒有座標用地名搜尋 */
+export function buildNaverPlaceLinks({ name, lat, lng, mapsUrl, regionHint }: PlaceOptions): NaverLinks {
+  const appname = window.location.origin;
+  const query = resolveReadablePlaceName(name, mapsUrl, regionHint) || name;
+  const webUrl = naverSearchWebUrl(query);
+  if (hasCoord(lat, lng)) {
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      name: query,
+      appname,
+    });
+    return { appUrl: `nmap://place?${params.toString()}`, webUrl };
+  }
+  const params = new URLSearchParams({ query, appname });
+  return { appUrl: `nmap://search?${params.toString()}`, webUrl };
+}
+
+/** 給 <a href> 用的地點資訊網址 */
+export function buildPlaceHref(app: MapApp, options: PlaceOptions): string {
+  return app === 'naver'
+    ? buildNaverPlaceLinks(options).webUrl
+    : resolveFriendlyPlaceUrl(
+        options.mapsUrl,
+        options.name,
+        options.lat,
+        options.lng,
+        options.regionHint
+      );
 }
 
 function isMobileDevice(): boolean {

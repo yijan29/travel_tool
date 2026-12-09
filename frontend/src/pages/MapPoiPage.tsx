@@ -18,13 +18,13 @@ import {
   PlusCircle,
   Sparkles,
 } from 'lucide-react';
+import { PlaceLink } from '../components/PlaceLink';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import type { ItineraryItem, PoiItem, TripItem } from '../types/travel';
 import {
   calculateDistanceKm,
   formatDistance,
-  resolveFriendlyPlaceUrl,
 } from '../utils/geo';
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
 import { sortDayItems } from '../utils/itineraryOrder';
@@ -522,21 +522,19 @@ export function MapPoiPage({
                     <Navigation className="h-3.5 w-3.5 text-brand-700" />
                     導航
                   </NavLink>
-                  <a
-                    href={resolveFriendlyPlaceUrl(
-                      poi.google_maps_url,
-                      poi.name,
-                      poi.lat,
-                      poi.lng,
-                      poi.city_or_area
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <PlaceLink
+                    place={{
+                      name: poi.name,
+                      lat: poi.lat,
+                      lng: poi.lng,
+                      mapsUrl: poi.google_maps_url,
+                      regionHint: poi.city_or_area,
+                    }}
                     className="rounded-xl border border-ink-200 p-2 text-ink-500 hover:bg-ink-50"
-                    aria-label="在 Google Maps 查看"
+                    iconOnly
                   >
                     <ExternalLink className="h-4 w-4" />
-                  </a>
+                  </PlaceLink>
                 </div>
               </article>
             ))}
