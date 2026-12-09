@@ -41,6 +41,7 @@ import {
 import { useTripOwner } from '../hooks/useTripOwner';
 import type { NoteItem, ShoppingPriority, TripItem } from '../types/travel';
 import { parseNames } from '../utils/split';
+import { hostOf } from '../utils/links';
 
 interface NotebookPageProps {
   activeTrip: TripItem;
@@ -63,14 +64,6 @@ const SUB_TABS: { key: SubTab; label: string; icon: typeof BookOpen }[] = [
 const isEntry = (n: NoteItem) => n.type === 'entry' || n.type === 'image' || n.type === 'link';
 
 const NO_PLACE = '未指定地點';
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 /** 沒填或舊資料的購物項目都算「必買」 */
 function priorityOf(item: NoteItem): ShoppingPriority {

@@ -51,6 +51,8 @@ export interface ItineraryItem {
   time_zone?: string;
   /** 行程參考圖（菜單、門票、航班截圖…）網址；和當天相簿分開，試算表裡以換行分隔存在 images 欄 */
   images?: string[];
+  /** 相關連結（官網、訂位頁、攻略文章…），一行一個網址；試算表裡存在 links 欄 */
+  links?: string;
 }
 
 export interface AccommodationItem {

@@ -3,6 +3,7 @@ import { BedDouble, X } from 'lucide-react';
 import type { AccommodationItem, ItineraryItem, ItineraryStatus } from '../types/travel';
 import { ITINERARY_CATEGORIES, normalizeItineraryCategory } from '../utils/categories';
 import { buildGoogleMapsSearchUrl } from '../utils/geo';
+import { normalizeUrl, splitLinks } from '../utils/links';
 import { ImagePickerField } from './ImageAttachments';
 import {
   convertSlotBetweenZones,
@@ -61,6 +62,7 @@ export function ItineraryModal({
   const [transitNote, setTransitNote] = useState(initialItem?.transit_note ?? '');
   const [note, setNote] = useState(initialItem?.note ?? '');
   const [images, setImages] = useState<string[]>(initialItem?.images ?? []);
+  const [linksText, setLinksText] = useState(initialItem?.links ?? '');
   const [uploadingImages, setUploadingImages] = useState(false);
   const [latStr, setLatStr] = useState(
     initialItem?.lat !== null && initialItem?.lat !== undefined
@@ -128,6 +130,7 @@ export function ItineraryModal({
       // 目的地時區存空白（跟著旅程時區走），只有選台灣時才記下來
       time_zone: timeZone === destTimeZone ? '' : timeZone,
       images,
+      links: splitLinks(linksText).map(normalizeUrl).join('\n'),
     };
 
     try {
@@ -354,6 +357,20 @@ export function ItineraryModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="例：11:30 先抽整理券、預約代號 #8821"
+              className="w-full rounded-xl border border-ink-200 px-3.5 py-2 focus:border-brand-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block font-medium text-ink-700">
+              相關連結（官網、訂位頁、攻略文章…）
+            </label>
+            <textarea
+              rows={2}
+              value={linksText}
+              onChange={(e) => setLinksText(e.target.value)}
+              placeholder="一行貼一個網址"
+              inputMode="url"
               className="w-full rounded-xl border border-ink-200 px-3.5 py-2 focus:border-brand-600 focus:outline-none"
             />
           </div>

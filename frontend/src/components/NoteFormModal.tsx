@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MapPin, Trash2, X } from 'lucide-react';
 import type { NoteItem, PhraseCategory, ShoppingPriority } from '../types/travel';
 import { ImagePickerField } from './ImageAttachments';
+import { normalizeUrl, splitLinks } from '../utils/links';
 
 export const PHRASE_CATEGORIES: PhraseCategory[] = ['餐廳', '交通', '購物', '住宿', '緊急', '其他'];
 export const SHOPPING_PRIORITIES: ShoppingPriority[] = ['必買', '有看到再買'];
@@ -49,10 +50,7 @@ export function noteImages(item: Pick<NoteItem, 'images' | 'image_url'>): string
 
 /** url 欄可放多個連結，一行一個 */
 export function noteLinks(url: string): string[] {
-  return url
-    .split('\n')
-    .map((u) => u.trim())
-    .filter(Boolean);
+  return splitLinks(url);
 }
 
 function emptyDraft(kind: NoteFormKind, currency: string, place: string): NoteDraft {
@@ -72,13 +70,6 @@ function emptyDraft(kind: NoteFormKind, currency: string, place: string): NoteDr
     is_done: false,
     owner: '',
   };
-}
-
-/** 有沒有帶 http(s)，沒有就幫忙補 https:// */
-function normalizeUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export function NoteFormModal({

@@ -26,6 +26,7 @@ import {
   ExternalLink,
   Globe2,
   GripVertical,
+  Link2,
   Navigation,
   Plus,
   Route,
@@ -49,6 +50,7 @@ import {
   type DirectionsOptions,
   resolveReadablePlaceName,
 } from '../utils/geo';
+import { hostOf, splitLinks } from '../utils/links';
 import {
   buildReorderChanges,
   findTimeConflicts,
@@ -700,6 +702,25 @@ export function ItineraryPage({
                             <p className="text-xs leading-relaxed text-ink-600">
                               📝 {item.note}
                             </p>
+                          )}
+
+                          {splitLinks(item.links).length > 0 && (
+                            <ul className="flex flex-wrap gap-1.5">
+                              {splitLinks(item.links).map((url) => (
+                                <li key={url} className="min-w-0 max-w-full">
+                                  <a
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={url}
+                                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                                  >
+                                    <Link2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{hostOf(url)}</span>
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
                           )}
 
                           <ImageThumbStrip

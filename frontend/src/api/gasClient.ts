@@ -93,6 +93,7 @@ function normalizeItinerary(
     travel_min: toNumberOrNull(item.travel_min),
     time_zone: String(item.time_zone || ''),
     images: splitImageUrls(item.images),
+    links: String(item.links || ''),
   }));
 }
 
