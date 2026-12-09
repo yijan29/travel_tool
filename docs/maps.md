@@ -44,7 +44,7 @@
 | 變數 | 說明 |
 | :--- | :--- |
 | `VITE_GOOGLE_MAPS_API_KEY` | API key，未設定時地圖頁會顯示設定提示 |
-| `VITE_GOOGLE_MAPS_MAP_ID` | Map ID，`AdvancedMarker` 必須要有；未設定時用 `DEMO_MAP_ID` |
+| `VITE_GOOGLE_MAPS_MAP_ID` | Map ID，`AdvancedMarker` 必須要有，未設定時用 `DEMO_MAP_ID` |
 
 ### Google Cloud 設定
 
@@ -74,7 +74,7 @@ https://www.google.com/maps/dir/?api=1&origin=<起點>&destination=<終點>&trav
 
 | 參數 | 說明 |
 | :--- | :--- |
-| `origin` | 起點地名；省略時從目前位置出發 |
+| `origin` | 起點地名，省略時從目前位置出發 |
 | `destination` | 終點地名，沒有地名時用 `lat,lng` |
 | `travelmode` | `transit`、`walking`、`driving` |
 | `dir_action=navigate` | 沒有起點時加上，手機會直接開始導航 |
@@ -103,7 +103,7 @@ Naver 官方提供的是 App 專用的 `nmap://` URL Scheme，所有網址都必
 | 有目的地座標，開車且從目前位置出發 | `nmap://navigation?dlat&dlng&dname&appname`（直接進入車用導航） |
 | 沒有目的地座標 | `nmap://search?query=<地名>&appname` |
 
-- 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶；省略時 Naver 從目前位置出發。
+- 起點參數 `slat`、`slng`、`sname` 只有在起點有座標時才帶，省略時 Naver 從目前位置出發。
 - 網頁版備援一律用搜尋頁 `https://map.naver.com/p/search/<地名>`。Naver 沒有公開網頁版路線網址的格式，所以不自行拼湊。
 
 ## 導航 App 切換
@@ -157,8 +157,8 @@ flowchart TD
 
 ## 限制與注意事項
 
-- **Naver 規劃路線一定要有座標。** 沒有座標的地點只能用地名搜尋；起點沒有座標時會改從目前位置出發。
-- **中文地名在 Naver 可能搜不到。** 有座標時 App 直接用座標不受影響；退回搜尋時，用韓文地名比較準確。
+- **Naver 規劃路線一定要有座標。** 沒有座標的地點只能用地名搜尋，起點沒有座標時會改從目前位置出發。
+- **中文地名在 Naver 可能搜不到。** 有座標時 App 直接用座標不受影響，退回搜尋時，用韓文地名比較準確。
 - **Naver 網頁版只做到搜尋地點**，不會直接畫出路線。
 - **iOS 未安裝 Naver Map 時**，Safari 可能先跳出「無法開啟網頁」的提示，1.5 秒後才轉到網頁版。
 - **Google Maps 在韓國** 只支援大眾運輸路線，步行與開車導航不完整，這是在韓國旅遊時建議切換到 Naver 的主要原因。
