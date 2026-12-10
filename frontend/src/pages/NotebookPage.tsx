@@ -46,6 +46,7 @@ import { parseNames } from '../utils/split';
 import { hostOf } from '../utils/links';
 import { useRememberedTab } from '../hooks/useRememberedTab';
 import { PackingPage, type PackingPageProps } from './PackingPage';
+import { currencyName } from '../utils/currency';
 
 interface NotebookPageProps {
   activeTrip: TripItem;
@@ -285,6 +286,12 @@ export function NotebookPage({
                 {twd !== null && s.currency !== 'TWD' && (
                   <span className="ml-1 font-mono text-ink-500">
                     ≈ NT$ {Math.round(twd).toLocaleString()}
+                  </span>
+                )}
+                {/* 用台幣記的，反過來標當地幣大約多少 */}
+                {s.currency === 'TWD' && currency !== 'TWD' && rate > 0 && (
+                  <span className="ml-1 font-mono text-ink-500">
+                    ≈ {Math.round(s.price / rate).toLocaleString()} {currencyName(currency)}
                   </span>
                 )}
               </p>

@@ -3,6 +3,7 @@ import { MapPin, Trash2, X } from 'lucide-react';
 import type { NoteItem, PhraseCategory, ShoppingPriority } from '../types/travel';
 import { ImagePickerField } from './ImageAttachments';
 import { normalizeUrl, splitLinks } from '../utils/links';
+import { currencyName } from '../utils/currency';
 
 export const PHRASE_CATEGORIES: PhraseCategory[] = ['餐廳', '交通', '購物', '住宿', '緊急', '其他'];
 export const SHOPPING_PRIORITIES: ShoppingPriority[] = ['必買', '有看到再買'];
@@ -353,20 +354,53 @@ export function NoteFormModal({
                   placeholder="大概價格"
                   className={`${inputClass} col-span-2 font-mono`}
                 />
-                <div className="flex items-center justify-center rounded-xl border border-ink-200 bg-ink-50 font-bold text-ink-700">
-                  {draft.currency || defaultCurrency}
-                </div>
+                {/* 幣別：當地幣和台幣可以切換（旅程本來就用台幣時只有台幣） */}
+                {defaultCurrency === 'TWD' ? (
+                  <div className="flex items-center justify-center rounded-xl border border-ink-200 bg-ink-50 font-bold text-ink-700">
+                    TWD
+                  </div>
+                ) : (
+                  <div
+                    role="radiogroup"
+                    aria-label="價格幣別"
+                    className="grid grid-cols-2 rounded-xl border border-ink-200 bg-ink-50 p-0.5 text-xs font-bold"
+                  >
+                    {[defaultCurrency, 'TWD'].map((code) => {
+                      const on = (draft.currency || defaultCurrency) === code;
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => set('currency', code)}
+                          className={`rounded-lg transition ${
+                            on ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-500 hover:text-ink-800'
+                          }`}
+                        >
+                          {code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               {(() => {
                 const cur = draft.currency || defaultCurrency;
                 const amount = Number(priceText);
-                if (!(amount > 0) || cur === 'TWD') return null;
-                const rateOk = cur === defaultCurrency && exchangeRate > 0;
+                if (!(amount > 0) || defaultCurrency === 'TWD') return null;
+                const rateOk = exchangeRate > 0;
+                let text = '旅程還沒設定匯率，無法換算';
+                if (rateOk && cur === 'TWD') {
+                  text = `≈ ${Math.round(amount / exchangeRate).toLocaleString()} ${currencyName(defaultCurrency)}`;
+                } else if (rateOk && cur === defaultCurrency) {
+                  text = `≈ NT$ ${Math.round(amount * exchangeRate).toLocaleString()}`;
+                } else if (cur !== defaultCurrency && cur !== 'TWD') {
+                  return null;
+                }
                 return (
                   <p className="-mt-1 px-1 font-mono text-xs font-bold text-brand-700" aria-live="polite">
-                    {rateOk
-                      ? `≈ NT$ ${Math.round(amount * exchangeRate).toLocaleString()}`
-                      : '旅程還沒設定匯率，無法換算台幣'}
+                    {text}
                   </p>
                 );
               })()}
