@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
+  useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
   arrayMove,
@@ -75,6 +81,45 @@ const NO_PLACE = '未指定地點';
 /** 沒填或舊資料的購物項目都算「必買」 */
 function priorityOf(item: NoteItem): ShoppingPriority {
   return item.category === '有看到再買' ? '有看到再買' : '必買';
+}
+
+/** 拖曳時的分組 key：地點＋必買／有看到再買 */
+const GROUP_SEP = '\u0001';
+const groupKey = (place: string, priority: ShoppingPriority) => `${place}${GROUP_SEP}${priority}`;
+const splitGroupKey = (key: string) => {
+  const [place, priority] = key.split(GROUP_SEP);
+  return { place, priority: priority as ShoppingPriority };
+};
+/** 地點區塊的放置區 id（拖到地點標題或空白處也能放） */
+const PLACE_PREFIX = 'place:';
+const isPlaceId = (id: UniqueIdentifier) => String(id).startsWith(PLACE_PREFIX);
+
+/** 手指底下有物品就對物品，沒有就對地點區塊 */
+const shoppingCollision: CollisionDetection = (args) => {
+  const within = pointerWithin(args);
+  if (within.length > 0) {
+    const items = within.filter((c) => !isPlaceId(c.id));
+    return items.length > 0 ? items : within;
+  }
+  // 鍵盤拖曳：先找最近的物品，那個方向沒有物品才落到區塊上
+  const closest = closestCenter(args);
+  const items = closest.filter((c) => !isPlaceId(c.id));
+  return items.length > 0 ? items : closest;
+};
+
+/** 一個地點的區塊；整塊都能當放置區，拖進來時框線變色 */
+function PlaceSection({ place, children }: { place: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${PLACE_PREFIX}${place}` });
+  return (
+    <section
+      ref={setNodeRef}
+      className={`overflow-hidden rounded-2xl border bg-white shadow-xs transition-colors ${
+        isOver ? 'border-brand-600 ring-2 ring-brand-200' : ''
+      }`}
+    >
+      {children}
+    </section>
+  );
 }
 
 /** 手動排過的照順序，沒排過的（新加的）照建立時間排在後面 */
@@ -149,20 +194,26 @@ export function NotebookPage({
     [visibleNotes]
   );
 
-  // 購物清單依地點分組；地點照第一次出現的順序，未指定地點放最後
+  // 購物清單依地點分組；地點照最早加進去的東西排（拖曳不會讓地點換位置），未指定地點放最後
   const shoppingGroups = useMemo(() => {
     const map = new Map<string, NoteItem[]>();
     shopping.forEach((s) => {
       const key = s.place.trim() || NO_PLACE;
       map.set(key, [...(map.get(key) ?? []), s]);
     });
+    const earliest = (items: NoteItem[]) =>
+      items.reduce((min, s) => (s.created_at < min ? s.created_at : min), items[0].created_at);
     return Array.from(map.entries())
       .map(([place, items]) => ({
         place,
         items,
         bought: items.filter((s) => s.is_done).length,
+        since: earliest(items),
       }))
-      .sort((a, b) => Number(a.place === NO_PLACE) - Number(b.place === NO_PLACE));
+      .sort(
+        (a, b) =>
+          Number(a.place === NO_PLACE) - Number(b.place === NO_PLACE) || a.since.localeCompare(b.since)
+      );
   }, [shopping]);
 
   const placeSuggestions = useMemo(
@@ -175,18 +226,104 @@ export function NotebookPage({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  /** 同一個地點、同一個分類裡拖曳；整組重新編號，只送有變的 */
-  const handleShoppingDragEnd = (list: NoteItem[]) => (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const from = list.findIndex((s) => s.id === active.id);
-    const to = list.findIndex((s) => s.id === over.id);
-    if (from === -1 || to === -1) return;
-    const changed = arrayMove(list, from, to)
-      .map((s, i): NoteItem | null => (s.sort_order === i ? null : { ...s, sort_order: i }))
+  // 拖曳中的暫時排列（地點＋必買／有看到再買 → 物品 id）：拖到別的地點時，物品會先移過去
+  const [dragGroups, setDragGroups] = useState<Record<string, string[]> | null>(null);
+  // 這次拖曳有沒有換過組；換過的話物品已經插在看到的位置，放下時不用再移
+  const dragCrossedRef = useRef(false);
+  const shoppingById = useMemo(() => new Map(shopping.map((s) => [s.id, s])), [shopping]);
+
+  const findGroup = (
+    groups: Record<string, string[]>,
+    id: UniqueIdentifier,
+    activeId: UniqueIdentifier
+  ): string | undefined => {
+    if (isPlaceId(id)) {
+      // 拖到地點區塊上：放進那個地點，保留原本的必買／有看到再買
+      const place = String(id).slice(PLACE_PREFIX.length);
+      const current = Object.keys(groups).find((key) => groups[key].includes(String(activeId)));
+      const priority = current ? splitGroupKey(current).priority : '必買';
+      const key = groupKey(place, priority);
+      return key in groups ? key : undefined;
+    }
+    return Object.keys(groups).find((key) => groups[key].includes(String(id)));
+  };
+
+  const handleShoppingDragStart = (_event: DragStartEvent) => {
+    const groups: Record<string, string[]> = {};
+    shoppingGroups.forEach(({ place, items }) => {
+      SHOPPING_PRIORITIES.forEach((priority) => {
+        groups[groupKey(place, priority)] = items
+          .filter((s) => priorityOf(s) === priority)
+          .map((s) => s.id);
+      });
+    });
+    dragCrossedRef.current = false;
+    setDragGroups(groups);
+  };
+
+  /** 拖到別的地點（或必買／有看到再買）上：先把它搬過去，畫面上即時看到放進去的位置 */
+  const handleShoppingDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    setDragGroups((groups) => {
+      if (!groups) return groups;
+      const from = findGroup(groups, active.id, active.id);
+      const to = findGroup(groups, over.id, active.id);
+      if (!from || !to || from === to) return groups;
+      dragCrossedRef.current = true;
+      const source = groups[from].filter((id) => id !== String(active.id));
+      const target = [...groups[to]];
+      const overIndex = isPlaceId(over.id) ? target.length : target.indexOf(String(over.id));
+      target.splice(overIndex < 0 ? target.length : overIndex, 0, String(active.id));
+      return { ...groups, [from]: source, [to]: target };
+    });
+  };
+
+  /** 放下：同一組就調順序；換了地點或必買／有看到再買就一起改。整組重新編號，只送有變的 */
+  const handleShoppingDragEnd = ({ active, over }: DragEndEvent) => {
+    const groups = dragGroups;
+    setDragGroups(null);
+    if (!groups || !over) return;
+    const key = findGroup(groups, active.id, active.id);
+    if (!key) return;
+    let ids = groups[key];
+    if (!dragCrossedRef.current && !isPlaceId(over.id) && findGroup(groups, over.id, active.id) === key) {
+      const from = ids.indexOf(String(active.id));
+      const to = ids.indexOf(String(over.id));
+      if (from !== -1 && to !== -1 && from !== to) ids = arrayMove(ids, from, to);
+    }
+    const { place: groupPlace, priority } = splitGroupKey(key);
+    const place = groupPlace === NO_PLACE ? '' : groupPlace;
+    const changed = ids
+      .map((id, index): NoteItem | null => {
+        const item = shoppingById.get(id);
+        if (!item) return null;
+        const samePlace = item.place.trim() === place;
+        const samePriority = priorityOf(item) === priority;
+        if (item.sort_order === index && samePlace && samePriority) return null;
+        return {
+          ...item,
+          sort_order: index,
+          ...(samePlace ? {} : { place }),
+          ...(samePriority ? {} : { category: priority }),
+        };
+      })
       .filter((s): s is NoteItem => s !== null);
     void onReorder(changed);
   };
+
+  // 畫面上的分組：拖曳中照暫時排列
+  const displayShoppingGroups = dragGroups
+    ? shoppingGroups.map(({ place }) => {
+        const items = SHOPPING_PRIORITIES.flatMap((priority) =>
+          (dragGroups[groupKey(place, priority)] ?? [])
+            .map((id) => shoppingById.get(id))
+            .filter((s): s is NoteItem => Boolean(s))
+            .map((s) => ({ ...s, category: priority }))
+        );
+        return { place, items, bought: items.filter((s) => s.is_done).length };
+      })
+    : shoppingGroups;
+  const canDragShopping = shopping.length > 1;
 
   const toTwd = (item: NoteItem): number | null => {
     if (!item.price) return null;
@@ -279,7 +416,7 @@ export function NotebookPage({
               ref={handle.setActivatorNodeRef}
               {...handle.attributes}
               {...handle.listeners}
-              title="按住拖曳調整順序"
+              title="按住拖曳調整順序，也可以拖到別的地點"
               aria-label={`拖曳調整「${s.title}」的順序`}
               className="-mr-1 shrink-0 cursor-grab touch-none rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-600 active:cursor-grabbing"
             >
@@ -415,8 +552,16 @@ export function NotebookPage({
           {shopping.length === 0 &&
             emptyHint('把想買的東西依地點分好，標上必買或有看到再買，逛街時打開對照。')}
 
-          {shoppingGroups.map(({ place, items, bought }) => (
-            <section key={place} className="overflow-hidden rounded-2xl border bg-white shadow-xs">
+          <DndContext
+            sensors={dragSensors}
+            collisionDetection={shoppingCollision}
+            onDragStart={handleShoppingDragStart}
+            onDragOver={handleShoppingDragOver}
+            onDragEnd={handleShoppingDragEnd}
+            onDragCancel={() => setDragGroups(null)}
+          >
+          {displayShoppingGroups.map(({ place, items, bought }) => (
+            <PlaceSection key={place} place={place}>
               <header className="flex items-center justify-between gap-2 border-b bg-ink-50 px-3.5 py-2">
                 {place === NO_PLACE ? (
                   <span className="text-xs font-bold text-ink-500">{place}</span>
@@ -466,26 +611,21 @@ export function NotebookPage({
                     >
                       {priority}
                     </p>
-                    <DndContext
-                      sensors={dragSensors}
-                      collisionDetection={closestCenter}
-                      onDragEnd={handleShoppingDragEnd(list)}
-                    >
-                      <SortableContext items={list.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-                        <ul className="divide-y divide-dashed divide-ink-200">
-                          {list.map((s) => (
-                            <SortableItem key={s.id} id={s.id}>
-                              {(handle) => renderShoppingItem(s, handle, list.length > 1)}
-                            </SortableItem>
-                          ))}
-                        </ul>
-                      </SortableContext>
-                    </DndContext>
+                    <SortableContext items={list.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                      <ul className="divide-y divide-dashed divide-ink-200">
+                        {list.map((s) => (
+                          <SortableItem key={s.id} id={s.id}>
+                            {(handle) => renderShoppingItem(s, handle, canDragShopping)}
+                          </SortableItem>
+                        ))}
+                      </ul>
+                    </SortableContext>
                   </div>
                 );
               })}
-            </section>
+            </PlaceSection>
           ))}
+          </DndContext>
 
           <button
             type="button"

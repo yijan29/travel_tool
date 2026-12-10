@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -55,14 +55,17 @@ const SECTION_PREFIX = 'cat:';
 const sectionId = (category: string) => `${SECTION_PREFIX}${category}`;
 const isSectionId = (id: UniqueIdentifier) => String(id).startsWith(SECTION_PREFIX);
 
-/** 手指底下有物品就對物品，沒有就對分類區塊；鍵盤拖曳時改用最近的 */
+/** 手指底下有物品就對物品，沒有就對分類區塊 */
 const packingCollision: CollisionDetection = (args) => {
   const within = pointerWithin(args);
   if (within.length > 0) {
     const items = within.filter((c) => !isSectionId(c.id));
     return items.length > 0 ? items : within;
   }
-  return closestCenter(args);
+  // 鍵盤拖曳：先找最近的物品，那個方向沒有物品才落到區塊上
+  const closest = closestCenter(args);
+  const items = closest.filter((c) => !isSectionId(c.id));
+  return items.length > 0 ? items : closest;
 };
 
 /** 一個分類的區塊；整塊都能當放置區，拖進來時框線變色 */
@@ -181,6 +184,8 @@ export function PackingPage({
 
   // 拖曳中的暫時排列（分類 → 物品 id）：跨分類拖時，物品會先移到手指所在的分類
   const [dragGroups, setDragGroups] = useState<Record<string, string[]> | null>(null);
+  // 這次拖曳有沒有換過分類；換過的話物品已經插在看到的位置，放下時不用再移
+  const dragCrossedRef = useRef(false);
   const itemById = useMemo(() => new Map(checklist.map((c) => [c.id, c])), [checklist]);
 
   const findGroup = (groups: Record<string, string[]>, id: UniqueIdentifier): string | undefined => {
@@ -201,6 +206,7 @@ export function PackingPage({
       groups[category] =
         groupedChecklist.find((g) => g.category === category)?.items.map((c) => c.id) ?? [];
     });
+    dragCrossedRef.current = false;
     setDragGroups(groups);
   };
 
@@ -212,6 +218,7 @@ export function PackingPage({
       const from = findGroup(groups, active.id);
       const to = findGroup(groups, over.id);
       if (!from || !to || from === to) return groups;
+      dragCrossedRef.current = true;
       const source = groups[from].filter((id) => id !== String(active.id));
       const target = [...groups[to]];
       const overIndex = isSectionId(over.id) ? target.length : target.indexOf(String(over.id));
@@ -230,7 +237,7 @@ export function PackingPage({
     const category = findGroup(groups, active.id);
     if (!category) return;
     let ids = groups[category];
-    if (!isSectionId(over.id) && findGroup(groups, over.id) === category) {
+    if (!dragCrossedRef.current && !isSectionId(over.id) && findGroup(groups, over.id) === category) {
       const from = ids.indexOf(String(active.id));
       const to = ids.indexOf(String(over.id));
       if (from !== -1 && to !== -1 && from !== to) ids = arrayMove(ids, from, to);
