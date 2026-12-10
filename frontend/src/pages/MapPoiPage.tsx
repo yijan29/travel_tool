@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { AddPlacePanel } from '../components/AddPlacePanel';
+import { CollapsibleFab } from '../components/CollapsibleFab';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import type { AccommodationItem, ItineraryItem, PoiItem, TripItem } from '../types/travel';
@@ -608,10 +609,10 @@ export function MapPoiPage({
     <div className="space-y-4 pb-12">
       {/* 地圖切換浮在右下角，捲到哪都切得到；和行程頁 ＋ 旁邊的位置一樣 */}
       <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl justify-end px-4 safe-bottom">
-        {/* 和行程頁 ＋ 下方的切換對齊 */}
-        <div className="flex w-14 justify-center">
-            <MapAppToggle floating className="pointer-events-auto" />
-        </div>
+        {/* 和行程頁 ＋ 下方的切換對齊；可以往下收起（和行程、記帳頁一起） */}
+        <CollapsibleFab>
+          <MapAppToggle floating className="pointer-events-auto" />
+        </CollapsibleFab>
       </div>
 
       {/* Day switcher */}

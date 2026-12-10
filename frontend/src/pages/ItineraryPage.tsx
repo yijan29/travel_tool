@@ -38,6 +38,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PlaceLink } from '../components/PlaceLink';
+import { CollapsibleFab } from '../components/CollapsibleFab';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
@@ -388,8 +389,8 @@ export function ItineraryPage({
               </button>
             </div>
           )}
-          {/* ＋ 在上、地圖切換在正下方 */}
-          <div className="flex w-14 flex-col items-center gap-1.5">
+          {/* ＋ 在上、地圖切換在正下方；可以往下收起（和地圖、記帳頁一起） */}
+          <CollapsibleFab onCollapse={() => setAddMenuOpen(false)}>
           {viewMode !== 'stays' && (
           <button
             type="button"
@@ -404,7 +405,7 @@ export function ItineraryPage({
           </button>
           )}
           <MapAppToggle floating className="pointer-events-auto" />
-          </div>
+          </CollapsibleFab>
       </div>
 
       {/* Dual Timezone Bar */}

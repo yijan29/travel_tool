@@ -21,6 +21,7 @@ import type {
 import { computeSettlement, joinNames, parseNames } from '../utils/split';
 import { getDayNumForDate, getTripDayCount } from '../utils/tripDays';
 import { useRememberedTab } from '../hooks/useRememberedTab';
+import { CollapsibleFab } from '../components/CollapsibleFab';
 
 interface BudgetPageProps {
   activeTrip: TripItem;
@@ -435,17 +436,20 @@ export function BudgetPage({
             </button>
           </div>
         )}
-        <button
-          type="button"
-          aria-label="記一筆"
-          aria-haspopup="menu"
-          aria-expanded={addMenuOpen}
-          title="記分帳或個人帳"
-          onClick={() => setAddMenuOpen((open) => !open)}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-ink-950/25 transition hover:bg-brand-800 active:scale-95"
-        >
-          <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
-        </button>
+        {/* 可以往下收起（和行程、地圖頁一起） */}
+        <CollapsibleFab onCollapse={() => setAddMenuOpen(false)}>
+          <button
+            type="button"
+            aria-label="記一筆"
+            aria-haspopup="menu"
+            aria-expanded={addMenuOpen}
+            title="記分帳或個人帳"
+            onClick={() => setAddMenuOpen((open) => !open)}
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-ink-950/25 transition hover:bg-brand-800 active:scale-95"
+          >
+            <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
+          </button>
+        </CollapsibleFab>
       </div>
 
       {/* 個人記帳 / 分帳 */}
