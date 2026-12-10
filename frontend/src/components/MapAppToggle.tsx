@@ -3,9 +3,57 @@ import { MAP_APP_LABELS, useMapApp, type MapApp } from '../utils/mapApp';
 
 const APPS: MapApp[] = ['google', 'naver'];
 
-/** 切換導航要用 Google Map 還是 Naver Map（記在這支手機上） */
-export function MapAppToggle({ className = '' }: { className?: string }) {
+/**
+ * 切換導航要用 Google Map 還是 Naver Map（記在這支手機上）。
+ * floating：放在右下角 ＋ 正下方的迷你直排版，捲到哪都切得到
+ */
+export function MapAppToggle({
+  className = '',
+  floating = false,
+}: {
+  className?: string;
+  floating?: boolean;
+}) {
   const [app, setApp] = useMapApp();
+
+  if (floating) {
+    // 直立膠囊開關：上 Google、下 Naver，選到的那格有色塊滑過去（像 on/off 開關）
+    const isNaver = app === 'naver';
+    return (
+      <div
+        role="radiogroup"
+        aria-label="導航使用的地圖"
+        title="導航按鈕要開哪個地圖 App"
+        className={`relative flex w-14 flex-col rounded-full border border-ink-200 bg-white/95 p-1 shadow-md shadow-ink-950/20 backdrop-blur ${className}`}
+      >
+        {/* 滑動色塊：Google 橘、Naver 綠 */}
+        <span
+          aria-hidden
+          className={`absolute inset-x-1 top-1 h-[calc(50%-0.25rem)] rounded-full shadow-sm transition-all duration-300 ease-out ${
+            isNaver ? 'translate-y-full bg-[#03C75A]' : 'translate-y-0 bg-orange-500'
+          }`}
+        />
+        {APPS.map((key) => {
+          const on = app === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setApp(key)}
+              className={`relative z-10 rounded-full py-1 text-[10px] font-bold leading-tight transition-colors duration-300 ${
+                on ? 'text-white' : 'text-ink-500 hover:text-ink-800'
+              }`}
+            >
+              {MAP_APP_LABELS[key]}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div
       role="group"

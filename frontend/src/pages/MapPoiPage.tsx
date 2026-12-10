@@ -11,14 +11,12 @@ import {
 } from '@vis.gl/react-google-maps';
 import {
   Compass,
-  ExternalLink,
   Flame,
   MapPin,
   Navigation,
   PlusCircle,
   Sparkles,
 } from 'lucide-react';
-import { PlaceLink } from '../components/PlaceLink';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import type { ItineraryItem, PoiItem, TripItem } from '../types/travel';
@@ -229,7 +227,16 @@ export function MapPoiPage({
   const categories = ['全部', '景點', '食物', '飲料', '購物', '住宿'];
 
   return (
-    <div className="space-y-4">
+    // 底部留白，最後一張卡片的按鈕才不會被浮動的地圖切換蓋住
+    <div className="space-y-4 pb-12">
+      {/* 地圖切換浮在右下角，捲到哪都切得到；和行程頁 ＋ 旁邊的位置一樣 */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl justify-end px-4 safe-bottom">
+        {/* 和行程頁 ＋ 下方的切換對齊 */}
+        <div className="flex w-14 justify-center">
+            <MapAppToggle floating className="pointer-events-auto" />
+        </div>
+      </div>
+
       {/* Day switcher */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -417,7 +424,6 @@ export function MapPoiPage({
             <Sparkles className="h-4 w-4 text-amber-500" />
             {activeTrip.destination || activeTrip.name} 推薦景點池（{filteredPois.length}）
           </h2>
-          <MapAppToggle className="shrink-0" />
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -522,19 +528,6 @@ export function MapPoiPage({
                     <Navigation className="h-3.5 w-3.5 text-brand-700" />
                     導航
                   </NavLink>
-                  <PlaceLink
-                    place={{
-                      name: poi.name,
-                      lat: poi.lat,
-                      lng: poi.lng,
-                      mapsUrl: poi.google_maps_url,
-                      regionHint: poi.city_or_area,
-                    }}
-                    className="rounded-xl border border-ink-200 p-2 text-ink-500 hover:bg-ink-50"
-                    iconOnly
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </PlaceLink>
                 </div>
               </article>
             ))}

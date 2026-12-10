@@ -333,7 +333,7 @@ export function ItineraryPage({
 
   return (
     // 底部留白，最後一張卡片的按鈕才不會被浮動的 ＋ 蓋住
-    <div className={`space-y-4 ${viewMode !== 'stays' ? 'pb-16' : ''}`}>
+    <div className={`space-y-4 ${viewMode !== 'stays' ? 'pb-16' : 'pb-12'}`}>
       {/* Top mode switcher */}
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-xl bg-ink-200/70 p-1 text-xs font-semibold">
@@ -353,7 +353,6 @@ export function ItineraryPage({
             </button>
           ))}
         </div>
-        <MapAppToggle />
       </div>
 
       {/* 浮動新增鈕：固定在畫面右下，捲到哪都按得到 */}
@@ -361,9 +360,9 @@ export function ItineraryPage({
         // 點選單以外的地方就收起來
         <div className="fixed inset-0 z-20" aria-hidden onClick={() => setAddMenuOpen(false)} />
       )}
-      {viewMode !== 'stays' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl flex-col items-end gap-2 px-4 safe-bottom">
-          {addMenuOpen && (
+      {/* 右下角浮動區：地圖切換＋新增鈕，捲到哪都按得到 */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl flex-col items-end gap-2 px-4 safe-bottom">
+          {viewMode !== 'stays' && addMenuOpen && (
             <div
               role="menu"
               aria-label="新增"
@@ -389,6 +388,9 @@ export function ItineraryPage({
               </button>
             </div>
           )}
+          {/* ＋ 在上、地圖切換在正下方 */}
+          <div className="flex w-14 flex-col items-center gap-1.5">
+          {viewMode !== 'stays' && (
           <button
             type="button"
             aria-label="新增"
@@ -400,8 +402,10 @@ export function ItineraryPage({
           >
             <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
           </button>
-        </div>
-      )}
+          )}
+          <MapAppToggle floating className="pointer-events-auto" />
+          </div>
+      </div>
 
       {/* Dual Timezone Bar */}
       {viewMode !== 'stays' && (
