@@ -6,10 +6,14 @@ import {
   Globe2,
   Plus,
   Trash2,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
 import type { TripItem } from '../types/travel';
+import { TripMembersEditor } from './TripMembersEditor';
+import { useTripOwner } from '../hooks/useTripOwner';
+import { joinNames, parseNames } from '../utils/split';
 
 interface TripManagerModalProps {
   trips: TripItem[];
@@ -21,6 +25,9 @@ interface TripManagerModalProps {
   ) => Promise<void>;
   onUpdateTrip: (trip: TripItem) => Promise<void>;
   onDeleteTrip: (tripId: string) => Promise<void>;
+  /** 旅伴改名、移除（連同那趟旅程的資料一起處理） */
+  onRenameMember: (tripId: string, oldName: string, newName: string) => Promise<void>;
+  onRemoveMember: (tripId: string, name: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -58,8 +65,11 @@ export function TripManagerModal({
   onCreateTrip,
   onUpdateTrip,
   onDeleteTrip,
+  onRenameMember,
+  onRemoveMember,
   onClose,
 }: TripManagerModalProps) {
+
   const [formMode, setFormMode] = useState<'none' | 'create' | 'edit'>('none');
   const [editingTrip, setEditingTrip] = useState<TripItem | null>(null);
 
@@ -73,6 +83,21 @@ export function TripManagerModal({
   const [endDate, setEndDate] = useState('');
   const [applyPackingTemplate, setApplyPackingTemplate] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  // 旅伴：建立旅程時先記在表單裡，一起建立；
+  // 編輯旅程時直接改那趟旅程（改名、移除會連同舊資料一起處理，所以馬上儲存）
+  const [newMembers, setNewMembers] = useState<string[]>([]);
+  const liveEditingTrip = editingTrip
+    ? (trips.find((t) => t.id === editingTrip.id) ?? editingTrip)
+    : null;
+  const [me, setMe] = useTripOwner(liveEditingTrip?.id ?? activeTripId);
+  const editMembers = parseNames(liveEditingTrip?.members);
+  const renameEditMember = (oldName: string, newName: string) => {
+    if (!liveEditingTrip) return;
+    // 這支手機「我是」的人改名了，跟著換成新名字
+    if (me === oldName) setMe(newName);
+    void onRenameMember(liveEditingTrip.id, oldName, newName);
+  };
 
   const applyPreset = (code: string) => {
     setCountryCode(code);
@@ -92,6 +117,7 @@ export function TripManagerModal({
     setStartDate('');
     setEndDate('');
     setApplyPackingTemplate(true);
+    setNewMembers([]);
     setFormMode('create');
   };
 
@@ -129,9 +155,11 @@ export function TripManagerModal({
 
     try {
       if (formMode === 'edit' && editingTrip) {
-        await onUpdateTrip({ ...editingTrip, ...payload, id: editingTrip.id });
+        // 旅伴可能在表單打開後改過，以最新的旅程資料為底
+        const latest = trips.find((t) => t.id === editingTrip.id) ?? editingTrip;
+        await onUpdateTrip({ ...latest, ...payload, id: editingTrip.id });
       } else {
-        await onCreateTrip(payload, applyPackingTemplate);
+        await onCreateTrip({ ...payload, members: joinNames(newMembers) }, applyPackingTemplate);
       }
       setFormMode('none');
       if (formMode === 'create') {
@@ -251,8 +279,9 @@ export function TripManagerModal({
               </div>
             </div>
 
+            {/* 手機上日期欄會撐開互相蓋住：min-w-0 讓格子縮得下，appearance-none 拿掉 iOS 預設寬度 */}
             <div className="grid grid-cols-2 gap-2.5">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-bold text-ink-700">
                   出發日期
                 </label>
@@ -260,20 +289,63 @@ export function TripManagerModal({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-2.5 py-2 text-xs"
+                  className="block h-10 w-full min-w-0 appearance-none rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-left text-xs"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-bold text-ink-700">
                   回程日期
                 </label>
                 <input
                   type="date"
                   value={endDate}
+                  min={startDate || undefined}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-2.5 py-2 text-xs"
+                  className="block h-10 w-full min-w-0 appearance-none rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-left text-xs"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-ink-700">
+                <Users className="h-3.5 w-3.5" />
+                旅伴
+              </label>
+              {formMode === 'edit' && liveEditingTrip ? (
+                <>
+                  <TripMembersEditor
+                    members={editMembers}
+                    onChange={(next) =>
+                      void onUpdateTrip({ ...liveEditingTrip, members: joinNames(next) })
+                    }
+                    onRename={renameEditMember}
+                    onRemove={(name) => void onRemoveMember(liveEditingTrip.id, name)}
+                    getRemoveMessage={(name) =>
+                      `確定移除旅伴「${name}」？\n\n` +
+                      '分帳紀錄會保留，照樣算進結算。\n' +
+                      `${name}的個人記帳、備忘錄、購物清單和自己的打包項目會一起刪除，無法復原。`
+                    }
+                  />
+                  <p className="mt-1.5 text-[11px] text-ink-500">
+                    點名字可以改名。旅伴的新增、改名、移除會馬上儲存，改名時舊資料會一起換成新名字。
+                  </p>
+                </>
+              ) : (
+                <>
+                  <TripMembersEditor
+                    members={newMembers}
+                    onChange={setNewMembers}
+                    onRename={(oldName, newName) =>
+                      setNewMembers((list) => list.map((n) => (n === oldName ? newName : n)))
+                    }
+                    onRemove={(name) => setNewMembers((list) => list.filter((n) => n !== name))}
+                    getRemoveMessage={(name) => `確定移除「${name}」？`}
+                  />
+                  <p className="mt-1.5 text-[11px] text-ink-500">
+                    記帳分帳、備忘錄、打包清單都會用這份名單，之後在編輯旅程裡也能再改。
+                  </p>
+                </>
+              )}
             </div>
 
             {formMode === 'create' && (

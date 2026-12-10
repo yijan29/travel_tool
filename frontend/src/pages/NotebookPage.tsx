@@ -36,17 +36,16 @@ import {
   noteImages,
   noteLinks,
   SHOPPING_PRIORITIES,
+  shoppingTagClass,
   type NoteDraft,
   type NoteFormKind,
 } from '../components/NoteFormModal';
 import { useTripOwner } from '../hooks/useTripOwner';
 import type { NoteItem, ShoppingPriority, TripItem } from '../types/travel';
-import { joinNames, parseNames } from '../utils/split';
+import { parseNames } from '../utils/split';
 import { hostOf } from '../utils/links';
 import { useRememberedTab } from '../hooks/useRememberedTab';
 import { PackingPage, type PackingPageProps } from './PackingPage';
-
-const ADD_MEMBER = '__add_member__';
 
 interface NotebookPageProps {
   activeTrip: TripItem;
@@ -157,27 +156,6 @@ export function NotebookPage({
       ? members.map((name) => ({ value: name, label: name }))
       : [{ value: '', label: '還沒有旅伴' }]
     : ownerOptions.map((name) => ({ value: name, label: ownerLabel(name) }));
-
-  // 選單最後一項「＋ 新增旅伴」：選了就在下面打名字，加進旅程的旅伴名單（和記帳共用）
-  const [addingMember, setAddingMember] = useState(false);
-  const [newMember, setNewMember] = useState('');
-  const handlePick = (value: string) => {
-    if (value === ADD_MEMBER) {
-      setAddingMember(true);
-      return;
-    }
-    setOwner(value);
-  };
-  const handleAddMember = (e: React.FormEvent) => {
-    e.preventDefault();
-    const names = parseNames(newMember).filter((n) => !members.includes(n));
-    if (names.length > 0) {
-      void packing.onUpdateTrip({ ...activeTrip, members: joinNames([...members, ...names]) });
-      setOwner(names[0]);
-    }
-    setNewMember('');
-    setAddingMember(false);
-  };
 
   const [formState, setFormState] = useState<{
     kind: NoteFormKind;
@@ -291,6 +269,13 @@ export function NotebookPage({
               }`}
             >
               {s.title}
+              {s.tag && (
+                <span
+                  className={`ml-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[10px] font-bold no-underline ${shoppingTagClass(s.tag)}`}
+                >
+                  {s.tag}
+                </span>
+              )}
             </p>
             {s.price > 0 && (
               <p className="text-xs">
@@ -345,8 +330,8 @@ export function NotebookPage({
           <UserRound className="h-4 w-4 shrink-0 text-ink-700" />
           <span className="shrink-0 text-xs font-bold text-ink-700">我是</span>
           <select
-            value={addingMember ? ADD_MEMBER : pickerValue}
-            onChange={(e) => handlePick(e.target.value)}
+            value={pickerValue}
+            onChange={(e) => setOwner(e.target.value)}
             className="min-w-0 flex-1 rounded-xl border border-ink-200 bg-ink-50 px-3 py-1.5 text-sm font-bold text-ink-900 focus:border-brand-600 focus:outline-none"
           >
             {pickerOptions.map(({ value, label }) => (
@@ -354,37 +339,8 @@ export function NotebookPage({
                 {label}
               </option>
             ))}
-            <option value={ADD_MEMBER}>＋ 新增旅伴</option>
           </select>
         </label>
-        {addingMember && (
-          <form onSubmit={handleAddMember} className="flex gap-2">
-            <input
-              autoFocus
-              value={newMember}
-              onChange={(e) => setNewMember(e.target.value)}
-              placeholder="旅伴名字，多人用逗號隔開"
-              className="min-w-0 flex-1 rounded-xl border border-ink-200 bg-ink-50 px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!newMember.trim()}
-              className="shrink-0 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
-            >
-              加入
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAddingMember(false);
-                setNewMember('');
-              }}
-              className="shrink-0 rounded-xl px-2 py-1.5 text-xs font-bold text-ink-500 hover:bg-ink-100"
-            >
-              取消
-            </button>
-          </form>
-        )}
       </div>
 
       <div

@@ -7,6 +7,22 @@ import { normalizeUrl, splitLinks } from '../utils/links';
 export const PHRASE_CATEGORIES: PhraseCategory[] = ['餐廳', '交通', '購物', '住宿', '緊急', '其他'];
 export const SHOPPING_PRIORITIES: ShoppingPriority[] = ['必買', '有看到再買'];
 
+/** 購物清單的標籤和顏色；一項只貼一個，可以不貼 */
+export const SHOPPING_TAGS: { tag: string; className: string }[] = [
+  { tag: '伴手禮', className: 'bg-amber-100 text-amber-800' },
+  { tag: '零食', className: 'bg-orange-100 text-orange-800' },
+  { tag: '美妝', className: 'bg-pink-100 text-pink-800' },
+  { tag: '保養品', className: 'bg-violet-100 text-violet-800' },
+  { tag: '藥品', className: 'bg-emerald-100 text-emerald-800' },
+  { tag: '服飾', className: 'bg-sky-100 text-sky-800' },
+  { tag: '3C', className: 'bg-slate-200 text-slate-800' },
+  { tag: '其他', className: 'bg-ink-100 text-ink-700' },
+];
+
+export function shoppingTagClass(tag: string): string {
+  return SHOPPING_TAGS.find((t) => t.tag === tag)?.className ?? 'bg-ink-100 text-ink-700';
+}
+
 /** 備忘錄一則、購物清單最多幾張圖 */
 export const NOTE_MAX_IMAGES = 5;
 
@@ -32,6 +48,8 @@ interface NoteFormModalProps {
   placeSuggestions?: string[];
   /** 購物清單：在某個地點底下按新增時，預先帶入地點 */
   defaultPlace?: string;
+  /** 會話卡：新增時預先選好的分類（目前篩選的那一類） */
+  defaultCategory?: string;
   onClose: () => void;
   onSave: (draft: NoteDraft) => Promise<void> | void;
   onDelete?: () => void;
@@ -53,13 +71,18 @@ export function noteLinks(url: string): string[] {
   return splitLinks(url);
 }
 
-function emptyDraft(kind: NoteFormKind, currency: string, place: string): NoteDraft {
+function emptyDraft(
+  kind: NoteFormKind,
+  currency: string,
+  place: string,
+  phraseCategory = '其他'
+): NoteDraft {
   return {
     type: kind,
     title: '',
     local_text: '',
     pronunciation: '',
-    category: kind === 'phrase' ? '其他' : kind === 'shopping' ? '必買' : '',
+    category: kind === 'phrase' ? phraseCategory : kind === 'shopping' ? '必買' : '',
     url: '',
     image_url: '',
     images: [],
@@ -69,6 +92,7 @@ function emptyDraft(kind: NoteFormKind, currency: string, place: string): NoteDr
     currency: kind === 'shopping' ? currency : '',
     is_done: false,
     owner: '',
+    tag: '',
   };
 }
 
@@ -79,13 +103,14 @@ export function NoteFormModal({
   exchangeRate = 0,
   placeSuggestions = [],
   defaultPlace = '',
+  defaultCategory,
   onClose,
   onSave,
   onDelete,
   onUploadImage,
 }: NoteFormModalProps) {
   const [draft, setDraft] = useState<NoteDraft>(() => {
-    if (!editing) return emptyDraft(kind, defaultCurrency, defaultPlace);
+    if (!editing) return emptyDraft(kind, defaultCurrency, defaultPlace, defaultCategory);
     const { id: _id, trip_id: _trip, created_at: _created, ...rest } = editing;
     // 舊版的單張圖片併進多張圖片，存檔後就只用 images
     return {
@@ -102,6 +127,7 @@ export function NoteFormModal({
   const [linksText, setLinksText] = useState(() => noteLinks(editing?.url ?? '').join('\n'));
   const [priceText, setPriceText] = useState(editing?.price ? String(editing.price) : '');
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const set = <K extends keyof NoteDraft>(key: K, value: NoteDraft[K]) =>
@@ -109,7 +135,7 @@ export function NoteFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploading) return;
+    if (uploading || submitting) return;
     const links = noteLinks(linksText).map(normalizeUrl);
     const next: NoteDraft = {
       ...draft,
@@ -132,7 +158,12 @@ export function NoteFormModal({
     ) {
       return setError('至少放一張圖片、一個連結或寫點備註');
     }
-    await onSave(next);
+    setSubmitting(true);
+    try {
+      await onSave(next);
+    } finally {
+      setSubmitting(false);
+    }
     onClose();
   };
 
@@ -291,6 +322,26 @@ export function NoteFormModal({
                   </button>
                 ))}
               </div>
+              <div role="radiogroup" aria-label="標籤" className="flex flex-wrap gap-1.5">
+                {SHOPPING_TAGS.map(({ tag, className }) => {
+                  const on = (draft.tag ?? '') === tag;
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      // 再點一次取消標籤
+                      onClick={() => set('tag', on ? '' : tag)}
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                        on ? `${className} ring-2 ring-ink-900` : 'border border-ink-200 text-ink-500'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="number"
@@ -357,10 +408,10 @@ export function NoteFormModal({
             )}
             <button
               type="submit"
-              disabled={uploading}
+              disabled={uploading || submitting}
               className="flex-1 rounded-xl bg-brand-700 py-2.5 font-bold text-white shadow-xs hover:bg-brand-800 disabled:opacity-60"
             >
-              {uploading ? '圖片上傳中…' : '儲存'}
+              {uploading ? '圖片上傳中…' : submitting ? '儲存中…' : '儲存'}
             </button>
           </div>
         </form>

@@ -72,16 +72,23 @@ export function PackingPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checklist, person, hasMembers]);
 
+  // 送出中鎖住 ＋，避免連按新增好幾筆
+  const [adding, setAdding] = useState(false);
   const handleAddChecklist = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newItemName.trim()) return;
-    await onCreateChecklist({
-      category: newCategory,
-      item_name: newItemName.trim(),
-      is_packed: false,
-      note: newNote.trim(),
-      owner: hasMembers && !forEveryone ? person : '',
-    });
+    if (!newItemName.trim() || adding) return;
+    setAdding(true);
+    try {
+      await onCreateChecklist({
+        category: newCategory,
+        item_name: newItemName.trim(),
+        is_packed: false,
+        note: newNote.trim(),
+        owner: hasMembers && !forEveryone ? person : '',
+      });
+    } finally {
+      setAdding(false);
+    }
     setNewItemName('');
     setNewNote('');
   };
@@ -117,10 +124,11 @@ export function PackingPage({
               />
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand-700 px-3 py-2 text-white hover:bg-brand-800"
-                aria-label="新增清單項目"
+                disabled={adding}
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-60"
+                aria-label={adding ? '儲存中' : '新增清單項目'}
               >
-                <Plus className="h-4 w-4" />
+                {adding ? '儲存中…' : <Plus className="h-4 w-4" />}
               </button>
             </div>
             <input

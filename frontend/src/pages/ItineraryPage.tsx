@@ -192,7 +192,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   景點: 'text-brand-700',
   食物: 'text-retro-red',
   飲料: 'text-retro-tomato',
-  購物: 'text-amber-700',
+  購物: 'text-yellow-600',
   交通: 'text-brand-500',
   住宿: 'text-ink-700',
   其他: 'text-ink-500',

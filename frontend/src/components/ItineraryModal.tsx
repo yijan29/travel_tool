@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BedDouble, X } from 'lucide-react';
 import type { AccommodationItem, ItineraryItem, ItineraryStatus } from '../types/travel';
 import { ITINERARY_CATEGORIES, normalizeItineraryCategory } from '../utils/categories';
@@ -92,32 +92,23 @@ export function ItineraryModal({
   );
   const [submitting, setSubmitting] = useState(false);
 
-  /**
-   * 從住宿清單帶入：座標＋新增時順便帶入入住日。
-   * 住宿表單：地址填進地址欄、飯店名稱放備註；一般表單：名稱當標題、地址放進備註
-   */
+  /** 從住宿清單帶入地址和座標；日期維持在點進來的那一天 */
   const applyStay = (stayId: string) => {
     setLinkedStayId(stayId);
     const stay = accommodations.find((a) => a.id === stayId);
     if (!stay) return;
-    setCategory('住宿');
+    setAddress(stay.local_address);
     setLatStr(stay.lat !== null ? String(stay.lat) : '');
     setLngStr(stay.lng !== null ? String(stay.lng) : '');
-    if (isStay) {
-      setAddress(stay.local_address);
-      if (stay.hotel_name && !note.includes(stay.hotel_name)) {
-        setNote((prev) => (prev ? `${stay.hotel_name}\n${prev}` : stay.hotel_name));
-      }
-    } else {
-      setTitle(stay.hotel_name);
-      if (stay.local_address && !note.includes(stay.local_address)) {
-        setNote((prev) => (prev ? `${prev}\n${stay.local_address}` : stay.local_address));
-      }
-    }
-    if (!initialItem && stay.check_in_date && getDayNumForDate(tripStartDate, stay.check_in_date)) {
-      setDate(stay.check_in_date);
-    }
   };
+
+  // 只有一間住宿：新增住宿時直接帶入，不用再選
+  const singleStay = accommodations.length === 1 ? accommodations[0] : null;
+  useEffect(() => {
+    if (isStay && !initialItem && singleStay) applyStay(singleStay.id);
+    // 只在打開表單時帶一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,7 +189,8 @@ export function ItineraryModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
-          {accommodations.length > 0 && (isStay || category === '住宿' || !initialItem) && (
+          {/* 住宿表單才有；只有一間住宿時已經自動帶入，不用選 */}
+          {isStay && accommodations.length > 1 && (
             <label className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2">
               <BedDouble className="h-4 w-4 shrink-0 text-amber-700" />
               <span className="shrink-0 text-xs font-bold text-amber-800">加入住宿</span>
@@ -348,7 +340,8 @@ export function ItineraryModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               >
-                {ITINERARY_CATEGORIES.map((c) => (
+                {/* 住宿改從 ＋ 的「新增住宿」加，一般行程不列這個分類（舊資料本來就是住宿的照樣顯示） */}
+                {ITINERARY_CATEGORIES.filter((c) => c !== '住宿' || category === '住宿').map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -394,15 +387,18 @@ export function ItineraryModal({
             />
           </div>
 
+          {/* 住宿只要地址和時間，不放備註、連結、參考圖 */}
+          {!isStay && (
+          <>
           <div>
             <label className="mb-1 block font-medium text-ink-700">
-              {isStay ? '飯店名稱 / 訂房代號 / 備註' : '備註 / 必點項目 / 預約代號'}
+              備註 / 必點項目 / 預約代號
             </label>
             <textarea
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={isStay ? '例：Toyoko Inn 釜山站，訂房代號 #8821' : '例：11:30 先抽整理券、預約代號 #8821'}
+              placeholder="例：11:30 先抽整理券、預約代號 #8821"
               className="w-full rounded-xl border border-ink-200 px-3.5 py-2 focus:border-brand-600 focus:outline-none"
             />
           </div>
@@ -428,6 +424,9 @@ export function ItineraryModal({
             onUpload={onUploadImage}
             onUploadingChange={setUploadingImages}
           />
+
+          </>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>

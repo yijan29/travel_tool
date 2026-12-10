@@ -15,6 +15,16 @@ interface PhraseCardsProps {
   onUploadImage: (file: File) => Promise<string>;
 }
 
+/** 會話卡分類郵戳的顏色，和行程卡片右上角的分類郵戳同一種樣式 */
+const PHRASE_STAMP_COLORS: Record<string, string> = {
+  餐廳: 'text-retro-red',
+  交通: 'text-brand-600',
+  購物: 'text-violet-700',
+  住宿: 'text-amber-700',
+  緊急: 'text-rose-600',
+  其他: 'text-ink-500',
+};
+
 /** 旅程國家 → 語音朗讀用的語言代碼 */
 const SPEECH_LANG: Record<string, string> = {
   kr: 'ko-KR',
@@ -209,15 +219,25 @@ export function PhraseCards({
       {visible.map((p) => (
         <article key={p.id} className="rounded-2xl border bg-white p-4 shadow-xs">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-xs text-ink-500">{p.title || '　'}</p>
-            <button
-              type="button"
-              onClick={() => setFormState({ editing: p })}
-              className="-mr-1 -mt-1 rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-700"
-              aria-label={`編輯 ${p.local_text}`}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
+            <p className="min-w-0 text-xs text-ink-500">{p.title || '　'}</p>
+            <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-1.5">
+              {/* 分類郵戳貼在右上角，一眼看出是哪一類 */}
+              <span
+                className={`retro-stamp text-[11px] ${
+                  PHRASE_STAMP_COLORS[p.category || '其他'] ?? PHRASE_STAMP_COLORS['其他']
+                }`}
+              >
+                {p.category || '其他'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFormState({ editing: p })}
+                className="rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-700"
+                aria-label={`編輯 ${p.local_text}`}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
           <p lang={speechLang} className={`mt-0.5 text-xl font-black leading-snug text-ink-950 ${wordBreak}`}>
             {p.local_text}
@@ -341,6 +361,10 @@ export function PhraseCards({
         <NoteFormModal
           kind="phrase"
           editing={formState.editing}
+          // 正在看某個分類時，新增的句子直接放進那個分類
+          defaultCategory={
+            PHRASE_CATEGORIES.includes(filter as never) ? filter : undefined
+          }
           defaultCurrency={activeTrip.default_currency || 'TWD'}
           onClose={() => setFormState(null)}
           onSave={handleSave}

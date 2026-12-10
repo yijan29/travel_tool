@@ -15,6 +15,8 @@ export interface TripItem {
   members?: string;
   /** 分享連結金鑰；只有旅程主人拿得到，空字串代表未分享 */
   share_key?: string;
+  /** 記帳自訂分類，逗號分隔（內建的食、宿、行…不用存） */
+  expense_categories?: string;
 }
 
 export type ItineraryStatus = 'planned' | 'done' | 'skipped';
@@ -73,7 +75,8 @@ export interface AccommodationItem {
   images?: string[];
 }
 
-export type ExpenseCategory = '食' | '宿' | '行' | '門票' | '購物' | '其他';
+/** 內建的食、宿、行、門票、購物、其他，加上旅程自訂的分類 */
+export type ExpenseCategory = string;
 export type PaymentMethod = '現金' | '信用卡' | 'IC卡' | '行動支付';
 
 export interface ExpenseItem {
@@ -151,6 +154,8 @@ export interface NoteItem {
   owner: string;
   /** 購物清單手動排的順序；沒排過的是 null，排在最後 */
   sort_order?: number | null;
+  /** 購物清單的標籤（伴手禮、零食、美妝…）；空字串＝沒貼 */
+  tag?: string;
 }
 
 export interface PoiItem {

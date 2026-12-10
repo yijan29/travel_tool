@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CreditCard,
@@ -11,7 +11,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { TripMembersEditor } from '../components/TripMembersEditor';
 import { useTripOwner } from '../hooks/useTripOwner';
 import type {
   ExpenseCategory,
@@ -20,6 +19,7 @@ import type {
   TripItem,
 } from '../types/travel';
 import { computeSettlement, joinNames, parseNames } from '../utils/split';
+import { getDayNumForDate, getTripDayCount } from '../utils/tripDays';
 import { useRememberedTab } from '../hooks/useRememberedTab';
 
 interface BudgetPageProps {
@@ -38,6 +38,7 @@ const formatTwd = (n: number) => `NT$ ${Math.round(n).toLocaleString()}`;
 type Book = 'personal' | 'split';
 const isSplitExpense = (e: ExpenseItem) => parseNames(e.split_with).length > 0;
 
+/** 內建分類；旅程還可以自己加（存在旅程的 expense_categories 欄） */
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   '食',
   '宿',
@@ -62,7 +63,7 @@ const DEFAULT_RATES: Record<string, number> = {
   AUD: 21.0,
 };
 
-const CATEGORY_BAR_COLORS: Record<ExpenseCategory, string> = {
+const CATEGORY_BAR_COLORS: Record<string, string> = {
   食: 'bg-orange-500',
   宿: 'bg-indigo-500',
   行: 'bg-sky-500',
@@ -70,6 +71,38 @@ const CATEGORY_BAR_COLORS: Record<ExpenseCategory, string> = {
   購物: 'bg-pink-500',
   其他: 'bg-ink-400',
 };
+
+/** 自訂分類依順序輪流用這些顏色 */
+const CUSTOM_CATEGORY_COLORS = [
+  'bg-violet-500',
+  'bg-teal-500',
+  'bg-rose-500',
+  'bg-lime-500',
+  'bg-amber-500',
+  'bg-cyan-500',
+];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 記帳看的是哪一天（每趟旅程各記一個，存在這支手機），切到別的分頁再回來還停在那天 */
+const DAY_FILTER_KEY = 'my_travel_pwa_budget_day_v1:';
+
+function loadDayFilter(tripId: string): 'all' | number {
+  try {
+    const n = Number(localStorage.getItem(DAY_FILTER_KEY + tripId));
+    return Number.isInteger(n) && n > 0 ? n : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+/** 旅程第 N 天的日期；沒有出發日回傳空字串 */
+function dateOfDay(startDate: string, day: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+  if (!m) return '';
+  const start = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(start + (day - 1) * DAY_MS).toISOString().slice(0, 10);
+}
 
 export function BudgetPage({
   activeTrip,
@@ -90,7 +123,21 @@ export function BudgetPage({
   const [paidBy, setPaidBy] = useState('');
   const [splitWith, setSplitWith] = useState<string[]>([]);
   const [formError, setFormError] = useState('');
-  const [filterDay, setFilterDay] = useState<'all' | number>('all');
+  const [filterDay, setFilterDayState] = useState<'all' | number>(() =>
+    loadDayFilter(activeTrip.id)
+  );
+  // 換旅程時讀那趟旅程記住的天數
+  useEffect(() => {
+    setFilterDayState(loadDayFilter(activeTrip.id));
+  }, [activeTrip.id]);
+  const setFilterDay = (next: 'all' | number) => {
+    setFilterDayState(next);
+    try {
+      localStorage.setItem(DAY_FILTER_KEY + activeTrip.id, String(next));
+    } catch {
+      // ignore
+    }
+  };
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
 
@@ -102,10 +149,52 @@ export function BudgetPage({
     String(activeTrip.default_exchange_rate || 0.024)
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('現金');
-  const [dayNum, setDayNum] = useState(selectedDay);
+  const [manualDayNum, setDayNum] = useState(selectedDay);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // 旅程有出發日 → 第幾天由日期算出來，不用自己填
+  const dateDrivesDay = Boolean(getDayNumForDate(activeTrip.start_date, activeTrip.start_date));
+  const derivedDayNum = getDayNumForDate(activeTrip.start_date, date);
+  const dayNum = dateDrivesDay ? (derivedDayNum ?? manualDayNum) : manualDayNum;
+  const [submitting, setSubmitting] = useState(false);
 
-  const openCreateModal = () => {
+  // 分類：內建＋旅程自訂＋舊紀錄用過但名單裡沒有的
+  const customCategories = useMemo(
+    () => parseNames(activeTrip.expense_categories).filter((c) => !EXPENSE_CATEGORIES.includes(c)),
+    [activeTrip.expense_categories]
+  );
+  const allCategories = useMemo(() => {
+    const known = [...EXPENSE_CATEGORIES, ...customCategories];
+    const extra = expenses.map((e) => e.category).filter((c) => c && !known.includes(c));
+    // 「其他」一律放最後
+    const list = [...known, ...Array.from(new Set(extra))].filter((c) => c !== '其他');
+    return [...list, '其他'];
+  }, [customCategories, expenses]);
+  const colorOf = (cat: string) => {
+    if (CATEGORY_BAR_COLORS[cat]) return CATEGORY_BAR_COLORS[cat];
+    const idx = allCategories.filter((c) => !CATEGORY_BAR_COLORS[c]).indexOf(cat);
+    return CUSTOM_CATEGORY_COLORS[Math.max(idx, 0) % CUSTOM_CATEGORY_COLORS.length];
+  };
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+  const addCategory = () => {
+    const name = newCategory.trim().replace(/[,，、]/g, '');
+    setNewCategory('');
+    setAddingCategory(false);
+    if (!name) return;
+    setCategory(name);
+    if (allCategories.includes(name)) return;
+    void onUpdateTrip({
+      ...activeTrip,
+      expense_categories: joinNames([...customCategories, name]),
+    });
+  };
+
+  // 浮動 ＋：先選要記分帳還是個人帳
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+
+  const openCreateModal = (asBook: Book) => {
+    setAddMenuOpen(false);
+    setAddingCategory(false);
     setEditingExpense(null);
     setItemName('');
     setCategory('食');
@@ -113,10 +202,12 @@ export function BudgetPage({
     setCurrency(activeTrip.default_currency || 'KRW');
     setExchangeRate(String(activeTrip.default_exchange_rate || 1));
     setPaymentMethod('現金');
-    setDayNum(selectedDay);
-    setDate(activeTrip.start_date || new Date().toISOString().slice(0, 10));
-    setFormBook(book);
-    if (book === 'personal') {
+    // 預設日期：正在看某一天就記在那天，看全部天數時用行程頁選的那一天
+    const defaultDay = filterDay === 'all' ? selectedDay : filterDay;
+    setDayNum(defaultDay);
+    setDate(dateOfDay(activeTrip.start_date, defaultDay) || new Date().toISOString().slice(0, 10));
+    setFormBook(asBook);
+    if (asBook === 'personal') {
       setPaidBy(currentMe);
       setSplitWith([]);
     } else {
@@ -137,6 +228,7 @@ export function BudgetPage({
     setCurrency(exp.currency);
     setExchangeRate(String(exp.exchange_rate));
     setPaymentMethod(exp.payment_method);
+    setAddingCategory(false);
     setDayNum(exp.day_num);
     setDate(exp.date || new Date().toISOString().slice(0, 10));
     const existingSplit = parseNames(exp.split_with);
@@ -157,19 +249,6 @@ export function BudgetPage({
     setSplitWith((prev) =>
       prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
     );
-  };
-
-  const saveMembers = (next: string[]) => {
-    void onUpdateTrip({ ...activeTrip, members: joinNames(next) });
-  };
-
-  const removeMemberMessage = (name: string) => {
-    const used = expenses.some(
-      (e) => e.paid_by === name || parseNames(e.split_with).includes(name)
-    );
-    return used
-      ? `「${name}」已經出現在記帳紀錄裡，移除後舊紀錄仍會算進結算。確定從旅伴名單移除？`
-      : `確定從旅伴名單移除「${name}」？`;
   };
 
   const splitExpenses = useMemo(() => expenses.filter(isSplitExpense), [expenses]);
@@ -218,25 +297,32 @@ export function BudgetPage({
 
   const categoryBreakdown = useMemo(() => {
     const totals = new Map<ExpenseCategory, number>();
-    EXPENSE_CATEGORIES.forEach((c) => totals.set(c, 0));
+    allCategories.forEach((c) => totals.set(c, 0));
     filteredExpenses.forEach((item) => {
       const prev = totals.get(item.category) ?? 0;
       totals.set(item.category, prev + item.amount_local * item.exchange_rate);
     });
-    return EXPENSE_CATEGORIES.map((cat) => {
-      const amount = totals.get(cat) ?? 0;
-      const pct = totalTwd > 0 ? Math.round((amount / totalTwd) * 100) : 0;
-      return { category: cat, amount, pct };
-    }).sort((a, b) => b.amount - a.amount);
-  }, [filteredExpenses, totalTwd]);
+    return allCategories
+      .map((cat) => {
+        const amount = totals.get(cat) ?? 0;
+        const pct = totalTwd > 0 ? Math.round((amount / totalTwd) * 100) : 0;
+        return { category: cat, amount, pct };
+      })
+      // 自訂分類沒花錢時不用列出來，內建的維持原樣
+      .filter((row) => row.amount > 0 || EXPENSE_CATEGORIES.includes(row.category))
+      .sort((a, b) => b.amount - a.amount);
+  }, [filteredExpenses, totalTwd, allCategories]);
 
 
 
   const dayOptions = useMemo(() => {
-    const unique = new Set<number>([1, 2, 3, selectedDay]);
+    // 整趟旅程的每一天（沒有起訖日時至少列 3 天），再加上紀錄裡用到的天
+    const tripDays = getTripDayCount(activeTrip) || 3;
+    const unique = new Set<number>(Array.from({ length: tripDays }, (_, i) => i + 1));
+    unique.add(selectedDay);
     expenses.forEach((e) => unique.add(e.day_num));
     return Array.from(unique).sort((a, b) => a - b);
-  }, [expenses, selectedDay]);
+  }, [expenses, selectedDay, activeTrip]);
 
   const previewTwd = Math.round(
     (Number(amountLocal) || 0) * (Number(exchangeRate) || 0)
@@ -257,6 +343,7 @@ export function BudgetPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const numericAmount = Number(amountLocal);
     const numericRate = Number(exchangeRate);
     if (!itemName.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
@@ -293,14 +380,19 @@ export function BudgetPage({
         formBook === 'split' ? joinNames(formPeople.filter((n) => splitWith.includes(n))) : '',
     };
 
-    if (editingExpense) {
-      await onUpdate({
-        ...payload,
-        id: editingExpense.id,
-        trip_id: editingExpense.trip_id,
-      });
-    } else {
-      await onCreate(payload);
+    setSubmitting(true);
+    try {
+      if (editingExpense) {
+        await onUpdate({
+          ...payload,
+          id: editingExpense.id,
+          trip_id: editingExpense.trip_id,
+        });
+      } else {
+        await onCreate(payload);
+      }
+    } finally {
+      setSubmitting(false);
     }
 
     setEditingExpense(null);
@@ -310,7 +402,52 @@ export function BudgetPage({
   };
 
   return (
-    <div className="space-y-4">
+    // 底部留白，最後一筆的按鈕才不會被浮動的 ＋ 蓋住
+    <div className="space-y-4 pb-16">
+      {/* 浮動新增鈕：固定在畫面右下，先選記分帳或個人帳 */}
+      {addMenuOpen && (
+        <div className="fixed inset-0 z-20" aria-hidden onClick={() => setAddMenuOpen(false)} />
+      )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl flex-col items-end gap-2 px-4 safe-bottom">
+        {addMenuOpen && (
+          <div
+            role="menu"
+            aria-label="記一筆"
+            className="pointer-events-auto overflow-hidden rounded-2xl border border-ink-200 bg-white text-sm font-bold text-ink-800 shadow-lg shadow-ink-950/20"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openCreateModal('split')}
+              className="flex w-full items-center gap-2.5 px-4 py-3 hover:bg-ink-50"
+            >
+              <Users className="h-4 w-4 text-brand-700" />
+              記分帳
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openCreateModal('personal')}
+              className="flex w-full items-center gap-2.5 border-t border-ink-100 px-4 py-3 hover:bg-ink-50"
+            >
+              <UserRound className="h-4 w-4 text-amber-700" />
+              個人記帳
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label="記一筆"
+          aria-haspopup="menu"
+          aria-expanded={addMenuOpen}
+          title="記分帳或個人帳"
+          onClick={() => setAddMenuOpen((open) => !open)}
+          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-ink-950/25 transition hover:bg-brand-800 active:scale-95"
+        >
+          <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
+        </button>
+      </div>
+
       {/* 個人記帳 / 分帳 */}
       <div
         role="tablist"
@@ -370,14 +507,6 @@ export function BudgetPage({
                 ? '分帳總支出'
                 : `Day ${filterDay} 分帳支出`}
           </span>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-ink-950 shadow-xs hover:bg-amber-300"
-          >
-            <Plus className="h-4 w-4" />
-            {book === 'personal' ? '記一筆' : '記分帳'}
-          </button>
         </div>
 
         <p className="text-3xl font-black tracking-tight">
@@ -407,15 +536,10 @@ export function BudgetPage({
           <span className="text-[11px] text-ink-400">全旅程 · 台幣計</span>
         </div>
 
-        <TripMembersEditor
-          members={members}
-          onChange={saveMembers}
-          getRemoveMessage={removeMemberMessage}
-        />
 
         {members.length === 0 ? (
           <p className="text-xs text-ink-500">
-            先加入一起出遊的旅伴，記帳時就能選誰付錢、哪些人平分，這裡會自動算出每個人該出多少。
+            點左上角的旅程名稱，在「管理旅程」加入一起出遊的旅伴，記帳時就能選誰付錢、哪些人平分，這裡會自動算出每個人該出多少。
           </p>
         ) : (
           <>
@@ -542,7 +666,7 @@ export function BudgetPage({
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-ink-100">
                 <div
-                  className={`h-full rounded-full transition-all ${CATEGORY_BAR_COLORS[cat]}`}
+                  className={`h-full rounded-full transition-all ${colorOf(cat)}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -559,8 +683,8 @@ export function BudgetPage({
         {filteredExpenses.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-6 text-center text-xs text-ink-500">
             {book === 'personal'
-              ? '還沒有個人記帳，點上方「記一筆」開始記錄！'
-              : '還沒有分帳紀錄，點上方「記分帳」記下大家一起出的錢。'}
+              ? '還沒有個人記帳，點右下角的 ＋ 開始記錄！'
+              : '還沒有分帳紀錄，點右下角的 ＋ 記下大家一起出的錢。'}
           </div>
         ) : (
           filteredExpenses.map((exp) => {
@@ -573,7 +697,7 @@ export function BudgetPage({
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex items-center gap-1.5">
                     <span
-                      className={`h-2 w-2 rounded-full ${CATEGORY_BAR_COLORS[exp.category]}`}
+                      className={`h-2 w-2 rounded-full ${colorOf(exp.category)}`}
                     />
                     <span className="text-[11px] font-bold text-ink-500">
                       Day {exp.day_num} · {exp.category}
@@ -802,7 +926,7 @@ export function BudgetPage({
                 </div>
               ) : (
                 <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">
-                  想分帳的話，先在「分帳」的「旅伴與分帳結算」加入旅伴。
+                  想分帳的話，先點左上角的旅程名稱，在「管理旅程」加入旅伴。
                 </p>
               )}
 
@@ -810,21 +934,63 @@ export function BudgetPage({
                 <p className="text-xs font-semibold text-rose-600">{formError}</p>
               )}
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs text-ink-500">類別</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                    className="w-full rounded-xl border border-ink-200 bg-white px-2.5 py-2 text-xs"
-                  >
-                    {EXPENSE_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+              <div>
+                <label className="mb-1 block text-xs text-ink-500">類別</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {allCategories.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setCategory(c)}
+                      aria-pressed={category === c}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                        category === c
+                          ? 'bg-ink-900 text-white'
+                          : 'border border-ink-200 bg-white text-ink-600'
+                      }`}
+                    >
+                      <span className={`h-2 w-2 rounded-full ${colorOf(c)}`} />
+                      {c}
+                    </button>
+                  ))}
+                  {addingCategory ? (
+                    <span className="inline-flex items-center gap-1">
+                      <input
+                        autoFocus
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addCategory();
+                          }
+                          if (e.key === 'Escape') setAddingCategory(false);
+                        }}
+                        placeholder="分類名稱"
+                        className="w-24 rounded-full border border-brand-600 px-3 py-1 text-xs focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={addCategory}
+                        className="rounded-full bg-brand-700 px-2.5 py-1 text-xs font-bold text-white"
+                      >
+                        加入
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAddingCategory(true)}
+                      className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-ink-300 px-3 py-1 text-xs font-semibold text-ink-500 hover:bg-ink-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      自訂分類
+                    </button>
+                  )}
                 </div>
+              </div>
+
+              <div className={`grid gap-2 ${dateDrivesDay ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 <div>
                   <label className="mb-1 block text-xs text-ink-500">付款</label>
                   <select
@@ -841,33 +1007,42 @@ export function BudgetPage({
                     ))}
                   </select>
                 </div>
+                {!dateDrivesDay && (
+                  <div>
+                    <label className="mb-1 block text-xs text-ink-500">第幾天</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualDayNum}
+                      onChange={(e) => setDayNum(Number(e.target.value))}
+                      className="w-full rounded-xl border border-ink-200 px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                )}
                 <div>
-                  <label className="mb-1 block text-xs text-ink-500">第幾天</label>
+                  <label className="mb-1 flex items-center justify-between text-xs text-ink-500">
+                    日期
+                    {dateDrivesDay && derivedDayNum !== null && (
+                      <span className="rounded bg-brand-700 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                        Day {derivedDayNum}
+                      </span>
+                    )}
+                  </label>
                   <input
-                    type="number"
-                    min={1}
-                    value={dayNum}
-                    onChange={(e) => setDayNum(Number(e.target.value))}
-                    className="w-full rounded-xl border border-ink-200 px-2.5 py-2 text-xs"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="block h-[34px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 text-xs"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-ink-500">日期</label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-xs"
-                />
-              </div>
-
               <button
                 type="submit"
-                className="w-full rounded-xl bg-brand-700 py-3 font-bold text-white shadow-sm hover:bg-brand-800"
+                disabled={submitting}
+                className="w-full rounded-xl bg-brand-700 py-3 font-bold text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
               >
-                {editingExpense ? '更新消費紀錄' : '儲存消費紀錄'}
+                {submitting ? '儲存中…' : editingExpense ? '更新消費紀錄' : '儲存消費紀錄'}
               </button>
             </form>
           </div>

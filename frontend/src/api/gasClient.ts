@@ -66,6 +66,7 @@ function normalizeTrips(raw: Record<string, unknown>[]): TripItem[] {
     status: item.status === 'archived' ? 'archived' : 'active',
     members: String(item.members || ''),
     share_key: String(item.share_key || ''),
+    expense_categories: String(item.expense_categories || ''),
   }));
 }
 
@@ -136,7 +137,7 @@ function normalizeExpenses(
     date: String(item.date || ''),
     day_num: Number(item.day_num) || 1,
     item_name: String(item.item_name || ''),
-    category: (item.category as ExpenseItem['category']) || '其他',
+    category: String(item.category || '') || '其他',
     amount_local: Number(item.amount_local) || 0,
     currency: String(item.currency || 'KRW'),
     exchange_rate: Number(item.exchange_rate) || 1,
@@ -184,6 +185,7 @@ function normalizeNotes(raw: Record<string, unknown>[], defaultTripId: string): 
       is_done: toBoolean(item.is_done),
       created_at: String(item.created_at || ''),
       owner: String(item.owner || ''),
+      tag: String(item.tag || ''),
       sort_order:
         item.sort_order === '' || item.sort_order == null || Number.isNaN(Number(item.sort_order))
           ? null

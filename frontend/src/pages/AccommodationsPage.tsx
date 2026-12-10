@@ -36,6 +36,7 @@ export function AccommodationsPage({
 }: AccommodationsPageProps) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [driverCardItem, setDriverCardItem] = useState<AccommodationItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function AccommodationsPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!hotelName.trim() || !localAddress.trim() || uploading) return;
+    if (!hotelName.trim() || !localAddress.trim() || uploading || submitting) return;
     const basePayload: Omit<AccommodationItem, 'id' | 'trip_id'> = {
       hotel_name: hotelName.trim(),
       local_address: localAddress.trim(),
@@ -110,14 +111,19 @@ export function AccommodationsPage({
       images,
     };
 
-    if (editingItem) {
-      await onUpdate({
-        ...basePayload,
-        id: editingItem.id,
-        trip_id: editingItem.trip_id,
-      });
-    } else {
-      await onCreate(basePayload);
+    setSubmitting(true);
+    try {
+      if (editingItem) {
+        await onUpdate({
+          ...basePayload,
+          id: editingItem.id,
+          trip_id: editingItem.trip_id,
+        });
+      } else {
+        await onCreate(basePayload);
+      }
+    } finally {
+      setSubmitting(false);
     }
 
     resetForm();
@@ -229,10 +235,10 @@ export function AccommodationsPage({
 
           <button
             type="submit"
-            disabled={uploading}
+            disabled={uploading || submitting}
             className="w-full rounded-xl bg-brand-700 py-2.5 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-60"
           >
-            {editingItem ? '更新住宿資訊' : '儲存住宿'}
+            {submitting ? '儲存中…' : editingItem ? '更新住宿資訊' : '儲存住宿'}
           </button>
         </form>
       )}

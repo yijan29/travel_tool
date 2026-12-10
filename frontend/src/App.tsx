@@ -90,6 +90,8 @@ export function App() {
     createNote,
     updateNote,
     updateNotesBatch,
+    renameMember,
+    removeMember,
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
@@ -394,6 +396,8 @@ export function App() {
             setSelectedDay(1);
           }}
           onUpdateTrip={updateTrip}
+          onRenameMember={renameMember}
+          onRemoveMember={removeMember}
           onDeleteTrip={async (tripId) => {
             await deleteTrip(tripId);
             setSelectedDay(1);

@@ -132,7 +132,7 @@ function forbidden_(message) {
 }
 
 // 分享使用者只能改旅程設定中的這些欄位
-const SHARED_TRIP_EDITABLE_FIELDS = ['members', 'timezone'];
+const SHARED_TRIP_EDITABLE_FIELDS = ['members', 'timezone', 'expense_categories'];
 
 function findRowTripId_(sheetName, id) {
   const row = readSheetAsObjects_(sheetName).find((r) => String(r.id) === String(id));
@@ -458,12 +458,12 @@ function readSheetAsObjects_(sheetName) {
 
 // 後來新增的欄位：舊版試算表沒有這些表頭時，寫入前自動補在最右邊
 const OPTIONAL_COLUMNS = {
-  Trips: ['members', 'share_key'],
+  Trips: ['members', 'share_key', 'expense_categories'],
   Itinerary: ['sort_order', 'travel_min', 'time_zone', 'images', 'links', 'address'],
   Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],
   Checklist: ['packed_by', 'owner'],
-  Notes: ['owner', 'images', 'sort_order'],
+  Notes: ['owner', 'images', 'sort_order', 'tag'],
 };
 
 function ensureOptionalColumns_(sheet, sheetName, data) {

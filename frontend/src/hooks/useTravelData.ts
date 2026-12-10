@@ -850,6 +850,113 @@ export function useTravelData() {
     [data, persist, showToast, syncMutation]
   );
 
+  // --- 旅伴改名、移除：連同這趟旅程裡用到這個名字的資料一起處理 ---
+
+  /** 旅伴改名：旅伴名單、記帳（付款人、分攤）、備忘錄和購物清單、打包清單全部換成新名字 */
+  const renameMember = useCallback(
+    async (tripId: string, oldName: string, newName: string) => {
+      const baseTrip = data.trips.find((t) => t.id === tripId);
+      if (!baseTrip) return;
+      const next = newName.trim();
+      const members = parseNames(baseTrip.members);
+      if (!next || next === oldName || members.includes(next)) return;
+      const swap = (names: string | undefined) =>
+        joinNames(parseNames(names).map((n) => (n === oldName ? next : n)));
+      const inTrip = <T extends { trip_id: string }>(row: T) => row.trip_id === tripId;
+
+      const trip: TripItem = { ...baseTrip, members: swap(baseTrip.members) };
+      const expenses = data.expenses
+        .filter(inTrip)
+        .filter((e) => e.paid_by === oldName || parseNames(e.split_with).includes(oldName))
+        .map((e) => ({
+          ...e,
+          paid_by: e.paid_by === oldName ? next : e.paid_by,
+          split_with: swap(e.split_with),
+        }));
+      const notes = (data.notes ?? [])
+        .filter(inTrip)
+        .filter((n) => n.owner === oldName)
+        .map((n) => ({ ...n, owner: next }));
+      const checklist = data.checklist
+        .filter(inTrip)
+        .filter((c) => c.owner === oldName || parseNames(c.packed_by).includes(oldName))
+        .map((c) => ({
+          ...c,
+          owner: c.owner === oldName ? next : c.owner,
+          packed_by: swap(c.packed_by),
+        }));
+
+      const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
+      const expMap = byId(expenses);
+      const noteMap = byId(notes);
+      const chkMap = byId(checklist);
+      persist({
+        ...data,
+        trips: data.trips.map((t) => (t.id === trip.id ? trip : t)),
+        expenses: data.expenses.map((e) => expMap.get(e.id) ?? e),
+        notes: (data.notes ?? []).map((n) => noteMap.get(n.id) ?? n),
+        checklist: data.checklist.map((c) => chkMap.get(c.id) ?? c),
+      });
+      showToast(`已把「${oldName}」改名為「${next}」`);
+
+      await syncMutation('Trips', 'update', { ...trip });
+      for (const e of expenses) await syncMutation('Expenses', 'update', { ...e });
+      for (const n of notes) await syncMutation('Notes', 'update', toNoteRow(n));
+      for (const c of checklist) await syncMutation('Checklist', 'update', { ...c });
+    },
+    [data, persist, showToast, syncMutation]
+  );
+
+  /**
+   * 移除旅伴：分帳紀錄留著（結算才不會亂掉），
+   * 他的個人記帳、備忘錄、購物清單、自己的打包項目刪掉，大家都要帶的項目把他的打勾拿掉
+   */
+  const removeMember = useCallback(
+    async (tripId: string, name: string) => {
+      const baseTrip = data.trips.find((t) => t.id === tripId);
+      if (!baseTrip) return;
+      const inTrip = <T extends { trip_id: string }>(row: T) => row.trip_id === tripId;
+      const trip: TripItem = {
+        ...baseTrip,
+        members: joinNames(parseNames(baseTrip.members).filter((n) => n !== name)),
+      };
+      // 個人記帳＝沒有分攤對象、由他付的紀錄
+      const removedExpenses = data.expenses.filter(
+        (e) => inTrip(e) && e.paid_by === name && parseNames(e.split_with).length === 0
+      );
+      const removedNotes = (data.notes ?? []).filter((n) => inTrip(n) && n.owner === name);
+      const removedChecklist = data.checklist.filter((c) => inTrip(c) && c.owner === name);
+      const unpacked = data.checklist
+        .filter((c) => inTrip(c) && c.owner !== name && parseNames(c.packed_by).includes(name))
+        .map((c) => ({
+          ...c,
+          packed_by: joinNames(parseNames(c.packed_by).filter((n) => n !== name)),
+        }));
+
+      const removedExpenseIds = new Set(removedExpenses.map((e) => e.id));
+      const removedNoteIds = new Set(removedNotes.map((n) => n.id));
+      const removedChkIds = new Set(removedChecklist.map((c) => c.id));
+      const unpackedMap = new Map(unpacked.map((c) => [c.id, c]));
+      persist({
+        ...data,
+        trips: data.trips.map((t) => (t.id === trip.id ? trip : t)),
+        expenses: data.expenses.filter((e) => !removedExpenseIds.has(e.id)),
+        notes: (data.notes ?? []).filter((n) => !removedNoteIds.has(n.id)),
+        checklist: data.checklist
+          .filter((c) => !removedChkIds.has(c.id))
+          .map((c) => unpackedMap.get(c.id) ?? c),
+      });
+      showToast(`已移除旅伴「${name}」`);
+
+      await syncMutation('Trips', 'update', { ...trip });
+      for (const e of removedExpenses) await syncMutation('Expenses', 'delete', { id: e.id });
+      for (const n of removedNotes) await syncMutation('Notes', 'delete', { id: n.id });
+      for (const c of removedChecklist) await syncMutation('Checklist', 'delete', { id: c.id });
+      for (const c of unpacked) await syncMutation('Checklist', 'update', { ...c });
+    },
+    [data, persist, showToast, syncMutation]
+  );
+
   /**
    * 圖片上傳（備忘錄、住宿共用）：壓縮後上傳到 Drive 的 {tripId}/{folder} 資料夾，回傳縮圖網址。
    * 示範模式（沒接 GAS）只回傳壓縮後的本機圖片。
@@ -932,6 +1039,8 @@ export function useTravelData() {
     createNote,
     updateNote,
     updateNotesBatch,
+    renameMember,
+    removeMember,
     deleteNote,
     uploadNoteImage,
     uploadStayImage,
