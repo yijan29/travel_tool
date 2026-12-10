@@ -28,6 +28,8 @@ interface TripManagerModalProps {
   /** 旅伴改名、移除（連同那趟旅程的資料一起處理） */
   onRenameMember: (tripId: string, oldName: string, newName: string) => Promise<void>;
   onRemoveMember: (tripId: string, name: string) => Promise<void>;
+  /** 朋友分享進來的：只能編輯這趟旅程，不能切換、新增或刪除旅程 */
+  sharedMode?: boolean;
   onClose: () => void;
 }
 
@@ -67,20 +69,33 @@ export function TripManagerModal({
   onDeleteTrip,
   onRenameMember,
   onRemoveMember,
+  sharedMode = false,
   onClose,
 }: TripManagerModalProps) {
+  // 分享模式一打開就是這趟旅程的編輯表單
+  const sharedTrip = sharedMode ? (trips.find((t) => t.id === activeTripId) ?? null) : null;
 
-  const [formMode, setFormMode] = useState<'none' | 'create' | 'edit'>('none');
-  const [editingTrip, setEditingTrip] = useState<TripItem | null>(null);
+  const [formMode, setFormMode] = useState<'none' | 'create' | 'edit'>(
+    sharedTrip ? 'edit' : 'none'
+  );
+  const [editingTrip, setEditingTrip] = useState<TripItem | null>(sharedTrip);
 
-  const [name, setName] = useState('');
-  const [destination, setDestination] = useState('');
-  const [countryCode, setCountryCode] = useState('jp');
-  const [timezone, setTimezone] = useState('Asia/Tokyo');
-  const [currency, setCurrency] = useState('JPY');
-  const [exchangeRate, setExchangeRate] = useState('0.215');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [name, setName] = useState(sharedTrip?.name ?? '');
+  const [destination, setDestination] = useState(sharedTrip?.destination ?? '');
+  const [countryCode, setCountryCode] = useState(
+    sharedTrip ? sharedTrip.country_code || 'kr' : 'jp'
+  );
+  const [timezone, setTimezone] = useState(
+    sharedTrip ? sharedTrip.timezone || 'Asia/Seoul' : 'Asia/Tokyo'
+  );
+  const [currency, setCurrency] = useState(
+    sharedTrip ? sharedTrip.default_currency || 'KRW' : 'JPY'
+  );
+  const [exchangeRate, setExchangeRate] = useState(
+    sharedTrip ? String(sharedTrip.default_exchange_rate || 1) : '0.215'
+  );
+  const [startDate, setStartDate] = useState(sharedTrip?.start_date ?? '');
+  const [endDate, setEndDate] = useState(sharedTrip?.end_date ?? '');
   const [applyPackingTemplate, setApplyPackingTemplate] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -162,7 +177,7 @@ export function TripManagerModal({
         await onCreateTrip({ ...payload, members: joinNames(newMembers) }, applyPackingTemplate);
       }
       setFormMode('none');
-      if (formMode === 'create') {
+      if (formMode === 'create' || sharedMode) {
         onClose();
       }
     } finally {
@@ -176,10 +191,12 @@ export function TripManagerModal({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-extrabold text-ink-900">
-              切換與管理旅程
+              {sharedMode ? '管理這趟旅程' : '切換與管理旅程'}
             </h2>
             <p className="text-[11px] text-ink-500">
-              每趟旅程的行程、時區、地圖景點、住宿、記帳與相簿各自獨立
+              {sharedMode
+                ? '朋友分享給你的旅程：可以改設定和旅伴，不能新增或刪除旅程'
+                : '每趟旅程的行程、時區、地圖景點、住宿、記帳與相簿各自獨立'}
             </p>
           </div>
           <button
@@ -199,13 +216,15 @@ export function TripManagerModal({
               <h3 className="text-sm font-bold text-brand-900">
                 {formMode === 'edit' ? '編輯旅程設定' : '建立新旅程'}
               </h3>
-              <button
-                type="button"
-                onClick={() => setFormMode('none')}
-                className="text-xs font-semibold text-ink-500 hover:text-ink-800"
-              >
-                返回列表
-              </button>
+              {!sharedMode && (
+                <button
+                  type="button"
+                  onClick={() => setFormMode('none')}
+                  className="text-xs font-semibold text-ink-500 hover:text-ink-800"
+                >
+                  返回列表
+                </button>
+              )}
             </div>
 
             <div>
@@ -439,7 +458,7 @@ export function TripManagerModal({
                       >
                         <Edit3 className="h-4 w-4" />
                       </button>
-                      {trips.length > 1 && (
+                      {trips.length > 1 && !sharedMode && (
                         <button
                           type="button"
                           onClick={() => {
@@ -463,6 +482,7 @@ export function TripManagerModal({
               })}
             </div>
 
+            {!sharedMode && (
             <button
               type="button"
               onClick={openCreateForm}
@@ -471,6 +491,7 @@ export function TripManagerModal({
               <Plus className="h-4 w-4" />
               建立新旅程（例如日本、泰國、歐洲...）
             </button>
+            )}
           </div>
         )}
       </div>

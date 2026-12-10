@@ -131,8 +131,19 @@ function forbidden_(message) {
   return err;
 }
 
-// 分享使用者只能改旅程設定中的這些欄位
-const SHARED_TRIP_EDITABLE_FIELDS = ['members', 'timezone', 'expense_categories'];
+// 分享使用者可以改這趟旅程的設定（不能改狀態、分享金鑰，也不能新增或刪除旅程）
+const SHARED_TRIP_EDITABLE_FIELDS = [
+  'name',
+  'destination',
+  'country_code',
+  'timezone',
+  'default_currency',
+  'default_exchange_rate',
+  'start_date',
+  'end_date',
+  'members',
+  'expense_categories',
+];
 
 function findRowTripId_(sheetName, id) {
   const row = readSheetAsObjects_(sheetName).find((r) => String(r.id) === String(id));

@@ -124,7 +124,7 @@ my-travel-pwa/
   * `POST {GAS_URL}`：`{ "action": "getBootstrap", "token": "{APP_PASSCODE}" }`
 * **旅程分享連結**：連結格式 `{網站}/#trip={tripId}&key={share_key}`，前端改以 `token: "share:{tripId}:{share_key}"` 呼叫同一組 API。
   * 只會拿到該旅程的 `Trips` 列（不含 `share_key`）與該旅程的行程／住宿／記帳／打包資料，照片也只能存取 `{tripId}` 資料夾。
-  * 可新增、修改、刪除該旅程的 `Itinerary`、`Accommodations`、`Expenses`、`Checklist`；`Trips` 只能改 `members`、`timezone`；不能新增或刪除旅程、不能用 GET API。
+  * 可新增、修改、刪除該旅程的 `Itinerary`、`Accommodations`、`Expenses`、`Checklist`；`Trips` 可以改這趟旅程的名稱、目的地、國家、時區、幣別、匯率、日期、`members`、`expense_categories`（不能改 `status`、`share_key`）；不能新增、切換或刪除旅程、不能用 GET API。
   * 越權操作回傳 `{ "status": "forbidden" }`（前端捨棄該筆異動，不會卡在離線佇列）；金鑰錯誤或已停用回傳 `unauthorized`。
   * 旅程主人清空或更換 `share_key` 即讓舊連結立刻失效。
   * 回傳：`{ "status": "success", "trips": [...], "itinerary": [...], "accommodations": [...], "expenses": [...], "checklist": [...] }`

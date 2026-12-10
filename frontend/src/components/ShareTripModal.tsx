@@ -69,8 +69,8 @@ export function ShareTripModal({ trip, onUpdateTrip, onClose }: ShareTripModalPr
         <p className="mb-3 text-sm font-semibold text-ink-800">{trip.name}</p>
 
         <ul className="mb-4 space-y-1 rounded-xl bg-ink-50 px-3.5 py-2.5 text-xs leading-relaxed text-ink-600">
-          <li>・拿到連結的人不需要通行碼，可以一起看和修改這個旅程的行程、住宿、記帳、打包清單和照片。</li>
-          <li>・他們看不到你的其他旅程，也不能改旅程名稱、日期或刪除旅程。</li>
+          <li>・拿到連結的人不需要通行碼，可以一起看和修改這個旅程的行程、住宿、記帳、打包清單和照片，也能改旅程設定和旅伴。</li>
+          <li>・他們看不到你的其他旅程，也不能新增或刪除旅程。</li>
           <li>・任何拿到連結的人都能進來，請只傳給一起旅行的人。</li>
         </ul>
 

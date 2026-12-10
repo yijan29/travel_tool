@@ -137,13 +137,9 @@ export function App() {
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
-            onClick={() => {
-              if (!isSharedSession) setTripModalOpen(true);
-            }}
-            className={`flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 text-left transition ${
-              isSharedSession ? 'cursor-default' : 'hover:bg-white/10'
-            }`}
-            title={isSharedSession ? '朋友分享給你的旅程' : '切換或管理旅程'}
+            onClick={() => setTripModalOpen(true)}
+            className="flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 text-left transition hover:bg-white/10"
+            title={isSharedSession ? '管理這趟旅程' : '切換或管理旅程'}
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-white/80 bg-brand-800 text-lg text-white">
               {getCountryFlag(activeTrip.country_code)}
@@ -153,9 +149,7 @@ export function App() {
                 <h1 className="truncate text-sm font-extrabold leading-tight text-white">
                   {activeTrip.name}
                 </h1>
-                {!isSharedSession && (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-brand-50" />
-                )}
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-brand-50" />
               </div>
               <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-brand-50">
                 {isSharedSession && (
@@ -390,7 +384,7 @@ export function App() {
         />
       )}
 
-      {tripModalOpen && !isSharedSession && (
+      {tripModalOpen && (
         <TripManagerModal
           trips={trips}
           activeTripId={activeTrip.id}
@@ -402,6 +396,7 @@ export function App() {
           onUpdateTrip={updateTrip}
           onRenameMember={renameMember}
           onRemoveMember={removeMember}
+          sharedMode={isSharedSession}
           onDeleteTrip={async (tripId) => {
             await deleteTrip(tripId);
             setSelectedDay(1);
