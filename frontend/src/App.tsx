@@ -328,6 +328,7 @@ export function App() {
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             onAddPoiToDay={createItinerary}
+            onUpdateItineraryBatch={updateItineraryBatch}
           />
         )}
 

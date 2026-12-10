@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdvancedMarker,
   APIProvider,
@@ -8,6 +8,7 @@ import {
   Polyline,
   useApiIsLoaded,
   useMap,
+  useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import {
   Compass,
@@ -15,7 +16,9 @@ import {
   MapPin,
   Navigation,
   PlusCircle,
+  Search,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
@@ -26,6 +29,14 @@ import {
 } from '../utils/geo';
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
 import { sortDayItems } from '../utils/itineraryOrder';
+import {
+  centerOf,
+  fetchPredictionPlace,
+  fetchSuggestions,
+  geocodeQuery,
+  itineraryQuery,
+  type FoundPlace,
+} from '../utils/placeSearch';
 
 interface MapPoiPageProps {
   activeTrip: TripItem;
@@ -34,6 +45,8 @@ interface MapPoiPageProps {
   selectedDay: number;
   onSelectDay: (day: number) => void;
   onAddPoiToDay: (item: Omit<ItineraryItem, 'id' | 'trip_id'>) => Promise<void>;
+  /** 自動定位後把查到的座標寫回行程 */
+  onUpdateItineraryBatch: (items: ItineraryItem[]) => Promise<void>;
 }
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim();
@@ -48,6 +61,196 @@ const DEFAULT_CENTER = { lat: 35.1587, lng: 129.1604 };
 const ROUTE_COLOR = '#2563eb';
 
 type LatLng = { lat: number; lng: number };
+
+type Located = { id: string; lat: number; lng: number };
+
+/** 這筆行程要不要自動查座標：住宿沒填地址、純交通（沒寫目的地）查了也不準，略過 */
+function shouldAutoLocate(item: ItineraryItem): boolean {
+  if (item.lat !== null && item.lng !== null) return false;
+  if (!item.title.trim() && !item.address?.trim()) return false;
+  if (item.category === '住宿' && !item.address?.trim()) return false;
+  if (item.category === '交通' && !item.title.includes('→') && !item.address?.trim()) return false;
+  return true;
+}
+
+/**
+ * 沒有座標的行程用 Google Places 查座標，查到就寫回行程（之後就不用再查）。
+ * 同一筆行程、同一個名稱在這次開啟期間只查一次。
+ */
+function AutoLocate({
+  items,
+  trip,
+  center,
+  onLocated,
+  onPendingChange,
+}: {
+  items: ItineraryItem[];
+  trip: TripItem;
+  center: LatLng | null;
+  onLocated: (located: Located[]) => void;
+  onPendingChange: (delta: number) => void;
+}) {
+  const places = useMapsLibrary('places');
+  const attempted = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!places) return;
+    const todo = items
+      .filter(shouldAutoLocate)
+      .map((item) => ({ item, query: itineraryQuery(item, trip.destination) }))
+      .filter(({ item, query }) => query && !attempted.current.has(`${item.id}|${query}`));
+    if (todo.length === 0) return;
+    todo.forEach(({ item, query }) => attempted.current.add(`${item.id}|${query}`));
+
+    onPendingChange(todo.length);
+    void (async () => {
+      const located: Located[] = [];
+      for (const { item, query } of todo) {
+        const point = await geocodeQuery(places, query, {
+          region: trip.country_code,
+          center,
+          missKey: `${trip.id}|${query}`,
+        });
+        if (point) located.push({ id: item.id, ...point });
+      }
+      if (located.length > 0) onLocated(located);
+      onPendingChange(-todo.length);
+    })();
+    // center 只當偏好位置，變動時不必重查
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [places, items, trip.id]);
+
+  return null;
+}
+
+/** 浮在地圖上方的地點搜尋框：邊打字邊列出 Google 建議，選了就移過去並插針 */
+function PlaceSearchBox({
+  region,
+  center,
+  onPick,
+}: {
+  region: string;
+  center: LatLng | null;
+  onPick: (place: FoundPlace) => void;
+}) {
+  const places = useMapsLibrary('places');
+  const map = useMap();
+  const [input, setInput] = useState('');
+  const [predictions, setPredictions] = useState<google.maps.places.PlacePrediction[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // 一次搜尋（打字到選定）共用一個 session token，Google 只算一次費用
+  const tokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+
+  useEffect(() => {
+    const q = input.trim();
+    if (!places || q.length < 2) {
+      setPredictions([]);
+      return;
+    }
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      tokenRef.current ??= new places.AutocompleteSessionToken();
+      fetchSuggestions(places, q, { region, center, sessionToken: tokenRef.current })
+        .then((found) => {
+          if (stale) return;
+          setPredictions(found.slice(0, 5));
+          setError(found.length === 0 ? '找不到符合的地點' : '');
+        })
+        .catch((err: unknown) => {
+          console.warn('Google 地點搜尋失敗:', err);
+          if (!stale) setError('搜尋失敗，請確認 API key 已啟用 Places API (New)');
+        });
+    }, 300);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [input, places, region, center]);
+
+  const clear = () => {
+    setInput('');
+    setPredictions([]);
+    setError('');
+  };
+
+  const pick = async (prediction: google.maps.places.PlacePrediction) => {
+    setBusy(true);
+    try {
+      const found = await fetchPredictionPlace(prediction);
+      tokenRef.current = null;
+      if (!found) {
+        setError('這個地點沒有座標');
+        return;
+      }
+      map?.panTo({ lat: found.lat, lng: found.lng });
+      map?.setZoom(16);
+      onPick(found);
+      clear();
+    } catch (err) {
+      console.warn('Google 地點資料取得失敗:', err);
+      setError('取得地點資料失敗');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="absolute left-2 right-14 top-2 z-10">
+      <div className="flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 shadow-md">
+        <Search className="h-4 w-4 shrink-0 text-ink-400" />
+        <input
+          type="search"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && predictions[0]) {
+              e.preventDefault();
+              void pick(predictions[0]);
+            } else if (e.key === 'Escape') {
+              clear();
+            }
+          }}
+          placeholder="搜尋地點"
+          aria-label="搜尋地點"
+          disabled={!places || busy}
+          className="min-w-0 flex-1 bg-transparent text-xs text-ink-800 outline-none placeholder:text-ink-400 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {input && (
+          <button type="button" onClick={clear} aria-label="清除搜尋" className="text-ink-400">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      {(predictions.length > 0 || error) && input.trim().length >= 2 && (
+        <ul className="mt-1 overflow-hidden rounded-xl border border-ink-200 bg-white shadow-md">
+          {predictions.map((p) => (
+            <li key={p.placeId}>
+              <button
+                type="button"
+                onClick={() => void pick(p)}
+                disabled={busy}
+                className="block w-full px-3 py-2 text-left hover:bg-ink-50"
+              >
+                <span className="block truncate text-xs font-semibold text-ink-800">
+                  {p.mainText?.text ?? p.text.text}
+                </span>
+                {p.secondaryText?.text && (
+                  <span className="block truncate text-[11px] text-ink-500">
+                    {p.secondaryText.text}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+          {predictions.length === 0 && error && (
+            <li className="px-3 py-2 text-[11px] text-ink-500">{error}</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** 切換旅程／天數／顯示模式時，把鏡頭移到要看的點；只有一個點就置中，多個點就全部框進畫面 */
 function MapAutoFit({ points, triggerKey }: { points: LatLng[]; triggerKey: string }) {
@@ -107,7 +310,8 @@ const MAP_LAYERS: { id: MapLayer; label: string }[] = [
 
 type SelectedPin =
   | { type: 'itinerary'; item: ItineraryItem }
-  | { type: 'poi'; item: PoiItem };
+  | { type: 'poi'; item: PoiItem }
+  | { type: 'search'; item: FoundPlace };
 
 export function MapPoiPage({
   activeTrip,
@@ -116,10 +320,13 @@ export function MapPoiPage({
   selectedDay,
   onSelectDay,
   onAddPoiToDay,
+  onUpdateItineraryBatch,
 }: MapPoiPageProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>('全部');
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(null);
   const [mapLayer, setMapLayer] = useState<MapLayer>('day');
+  const [searchResult, setSearchResult] = useState<FoundPlace | null>(null);
+  const [locatingCount, setLocatingCount] = useState(0);
   const showDay = mapLayer !== 'pois';
   const showPois = mapLayer !== 'day';
 
@@ -192,16 +399,78 @@ export function MapPoiPage({
     return showPois ? poiPoints : [];
   }, [showDay, showPois, dayPath, poiPoints]);
 
+  // 旅程已知座標的中心，搜尋與自動定位都偏好這附近的結果
+  const tripCenter = useMemo(
+    () =>
+      centerOf(
+        [...itinerary, ...pois]
+          .filter((p) => p.lat !== null && p.lng !== null)
+          .map((p) => ({ lat: p.lat as number, lng: p.lng as number }))
+      ),
+    [itinerary, pois]
+  );
+
+  // 自動定位是非同步的，寫回時要用最新的行程與更新函式
+  const latestRef = useRef({ itinerary, onUpdateItineraryBatch });
+  useEffect(() => {
+    latestRef.current = { itinerary, onUpdateItineraryBatch };
+  }, [itinerary, onUpdateItineraryBatch]);
+
+  const handleLocated = useCallback((located: Located[]) => {
+    const { itinerary: latest, onUpdateItineraryBatch: update } = latestRef.current;
+    const changed = located.flatMap(({ id, lat, lng }) => {
+      const item = latest.find((it) => it.id === id);
+      // 查的期間使用者自己填了座標就不蓋掉
+      if (!item || (item.lat !== null && item.lng !== null)) return [];
+      return [{ ...item, lat, lng }];
+    });
+    if (changed.length > 0) void update(changed);
+  }, []);
+
+  const handlePendingChange = useCallback((delta: number) => {
+    setLocatingCount((n) => Math.max(0, n + delta));
+  }, []);
+
+  const handlePickSearch = useCallback((place: FoundPlace) => {
+    setSearchResult(place);
+    setSelectedPin({ type: 'search', item: place });
+  }, []);
+
+  /** 接在當天最後一個行程的下一個小時 */
+  const nextTimeSlot = () => {
+    const lastSlot = dayItinerary[dayItinerary.length - 1]?.time_slot ?? '14:00';
+    const [hStr, mStr] = lastSlot.split(':');
+    const nextHour = Math.min(22, (Number(hStr) || 14) + 1);
+    return `${String(nextHour).padStart(2, '0')}:${mStr || '00'}`;
+  };
+
+  const handleAddSearchResult = async (place: FoundPlace) => {
+    await onAddPoiToDay({
+      day_num: selectedDay,
+      date: dayDate,
+      time_slot: nextTimeSlot(),
+      duration_min: 60,
+      title: place.name,
+      category: '景點',
+      transit_note: '',
+      note: '',
+      lat: place.lat,
+      lng: place.lng,
+      maps_url: place.mapsUrl,
+      status: 'planned',
+      address: place.address,
+    });
+    setSearchResult(null);
+    setSelectedPin(null);
+  };
+
   const handleChangeLayer = (layer: MapLayer) => {
     setMapLayer(layer);
     setSelectedPin(null);
   };
 
   const handleQuickAdd = async (poi: PoiItem) => {
-    const lastSlot = dayItinerary[dayItinerary.length - 1]?.time_slot ?? '14:00';
-    const [hStr, mStr] = lastSlot.split(':');
-    const nextHour = Math.min(22, (Number(hStr) || 14) + 1);
-    const nextSlot = `${String(nextHour).padStart(2, '0')}:${mStr || '00'}`;
+    const nextSlot = nextTimeSlot();
 
     const recommendedNote =
       poi.recommended_items.length > 0
@@ -298,17 +567,35 @@ export function MapPoiPage({
         </div>
       </div>
 
-      {showDay && dayItinerary.length > 0 && mappedDayItems.length < dayItinerary.length && (
-        <p className="text-[11px] text-ink-500">
-          Day {selectedDay} 有 {dayItinerary.length - mappedDayItems.length} 個行程沒有座標，沒畫在地圖上。
-        </p>
+      {showDay && locatingCount > 0 && (
+        <p className="text-[11px] text-ink-500">正在用 Google 查行程的位置…</p>
       )}
+      {showDay &&
+        locatingCount === 0 &&
+        dayItinerary.length > 0 &&
+        mappedDayItems.length < dayItinerary.length && (
+          <p className="text-[11px] text-ink-500">
+            Day {selectedDay} 有 {dayItinerary.length - mappedDayItems.length} 個行程查不到位置，沒畫在地圖上。可以在行程裡填地址或座標。
+          </p>
+        )}
 
       {/* Google Maps Container */}
       <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs">
         {HAS_MAPS_KEY ? (
-          <div className="h-72 w-full sm:h-80">
+          <div className="relative h-72 w-full sm:h-80">
             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
+              <AutoLocate
+                items={dayItinerary}
+                trip={activeTrip}
+                center={tripCenter}
+                onLocated={handleLocated}
+                onPendingChange={handlePendingChange}
+              />
+              <PlaceSearchBox
+                region={activeTrip.country_code}
+                center={tripCenter}
+                onPick={handlePickSearch}
+              />
               <GoogleMap
                 defaultCenter={focusPoints[0] ?? DEFAULT_CENTER}
                 defaultZoom={12}
@@ -356,6 +643,16 @@ export function MapPoiPage({
                     </AdvancedMarker>
                   ))}
 
+                {searchResult && (
+                  <AdvancedMarker
+                    position={{ lat: searchResult.lat, lng: searchResult.lng }}
+                    title={searchResult.name}
+                    onClick={() => setSelectedPin({ type: 'search', item: searchResult })}
+                  >
+                    <Pin background="#16a34a" borderColor="#15803d" glyphColor="#ffffff" />
+                  </AdvancedMarker>
+                )}
+
                 {selectedPin &&
                   selectedPin.item.lat !== null &&
                   selectedPin.item.lng !== null && (
@@ -367,7 +664,34 @@ export function MapPoiPage({
                       onCloseClick={() => setSelectedPin(null)}
                     >
                       <div className="max-w-[210px] space-y-1.5 p-0.5 text-xs text-ink-800">
-                        {selectedPin.type === 'itinerary' ? (
+                        {selectedPin.type === 'search' ? (
+                          <>
+                            <p className="font-bold text-green-700">{selectedPin.item.name}</p>
+                            {selectedPin.item.address && (
+                              <p className="text-[11px] text-ink-600">{selectedPin.item.address}</p>
+                            )}
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleAddSearchResult(selectedPin.item)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              >
+                                <PlusCircle className="h-3.5 w-3.5" />
+                                加入 Day {selectedDay}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSearchResult(null);
+                                  setSelectedPin(null);
+                                }}
+                                className="rounded-lg border border-ink-200 px-2.5 py-1 text-[11px] font-semibold text-ink-600"
+                              >
+                                移除
+                              </button>
+                            </div>
+                          </>
+                        ) : selectedPin.type === 'itinerary' ? (
                           <>
                             <p className="font-bold text-blue-700">
                               {selectedPin.item.time_slot} · {selectedPin.item.title}

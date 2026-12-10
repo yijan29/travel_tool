@@ -22,6 +22,8 @@
 | 導航按鈕（選 Google 時） | Google Maps URLs（Directions） | ❌ | ❌ |
 | 導航按鈕、地標資訊（選 Naver 時） | Naver Map URL Scheme `nmap://` 與網頁版搜尋 | ❌ | ❌ |
 | 選 Naver 時把中文地名查成韓文名稱、地址與座標 | Google Places API (New) Text Search（JS 的 `Place.searchByText`） | ✅ | ✅ |
+| 地圖頁自動幫沒有座標的行程查座標並寫回行程 | Google Places API (New) Text Search（`Place.searchByText`，只取 `location`） | ✅ | ✅ |
+| 地圖頁的地點搜尋框 | Google Places API (New) Autocomplete（`AutocompleteSuggestion`，帶 session token）＋ `Place.fetchFields` | ✅ | ✅ |
 
 沒有使用的服務：Geocoding、Directions、Distance Matrix 等 Web Service 都沒有呼叫。
 
@@ -221,6 +223,7 @@ flowchart TD
 | `frontend/src/utils/geo.ts` | 距離計算、地名整理、Google Maps URLs 產生 |
 | `frontend/src/utils/mapApp.ts` | 導航 App 偏好、Naver 導航與地點連結產生、開啟 App 與備援 |
 | `frontend/src/utils/placeLookup.ts` | 用 Google Places 查韓文地名與座標，含 localStorage 快取 |
+| `frontend/src/utils/placeSearch.ts` | 地圖頁的自動定位與地點搜尋；查不到的地名記在 localStorage（`my_travel_pwa_geocode_miss_v1`）不重查 |
 | `frontend/src/components/NavLink.tsx` | 依偏好開啟 Google 或 Naver 的導航按鈕 |
 | `frontend/src/components/PlaceLink.tsx` | 依偏好開啟 Google 或 Naver 的地點資訊連結 |
 | `frontend/src/components/MapAppToggle.tsx` | Google 與 Naver 切換鈕 |
