@@ -324,6 +324,7 @@ export function App() {
           <MapPoiPage
             activeTrip={activeTrip}
             itinerary={activeItinerary}
+            accommodations={activeAccommodations}
             pois={pois}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}

@@ -3,7 +3,7 @@ import { calculateDistanceKm, normalizePlaceQuery } from './geo';
 
 /**
  * 地圖頁用的 Google Places 查詢：
- * - 沒有座標的行程自動用名稱（住宿用地址）查座標
+ * - 沒有座標的行程自動用名稱查座標（住宿由地圖頁改用地址或住宿清單的座標）
  * - 搜尋框的自動完成與選定地點
  * Places library 由地圖頁的 APIProvider 載入（useMapsLibrary('places')），這裡只接收它。
  */
@@ -59,7 +59,7 @@ function biasCircle(center: LatLng | null): google.maps.CircleLiteral | undefine
   return center ? { center, radius: BIAS_RADIUS_M } : undefined;
 }
 
-/** 行程拿來查座標的文字：住宿用地址，其他用標題（去掉「→」前段等裝飾），前面加上旅程目的地 */
+/** 行程拿來查座標的文字：有地址用地址，否則用標題（去掉「→」前段等裝飾），前面加上旅程目的地 */
 export function itineraryQuery(item: ItineraryItem, destination: string): string {
   const base = item.address?.trim() || item.title;
   return normalizePlaceQuery(base, destination.trim() || undefined);

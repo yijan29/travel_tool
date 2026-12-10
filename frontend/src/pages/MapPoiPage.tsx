@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
-import type { ItineraryItem, PoiItem, TripItem } from '../types/travel';
+import type { AccommodationItem, ItineraryItem, PoiItem, TripItem } from '../types/travel';
 import {
   calculateDistanceKm,
   formatDistance,
@@ -42,6 +42,8 @@ import {
 interface MapPoiPageProps {
   activeTrip: TripItem;
   itinerary: ItineraryItem[];
+  /** 住宿清單：住宿行程沒有座標時，從這裡拿當晚飯店的座標或地址 */
+  accommodations: AccommodationItem[];
   pois: PoiItem[];
   selectedDay: number;
   onSelectDay: (day: number) => void;
@@ -65,13 +67,46 @@ type LatLng = { lat: number; lng: number };
 
 type Located = { id: string; lat: number; lng: number };
 
-/** 這筆行程要不要自動查座標：住宿沒填地址、純交通（沒寫目的地）查了也不準，略過 */
-function shouldAutoLocate(item: ItineraryItem): boolean {
-  if (item.lat !== null && item.lng !== null) return false;
-  if (!item.title.trim() && !item.address?.trim()) return false;
-  if (item.category === '住宿' && !item.address?.trim()) return false;
-  if (item.category === '交通' && !item.title.includes('→') && !item.address?.trim()) return false;
-  return true;
+/** 自動定位的做法：直接用住宿清單的座標，或拿文字去 Google 查 */
+type LocateTarget = { id: string; point: LatLng } | { id: string; query: string };
+
+/** 這天住的飯店：入住日 ≤ 日期 < 退房日；找不到再看退房日剛好是這天的 */
+function findStay(item: ItineraryItem, stays: AccommodationItem[]): AccommodationItem | undefined {
+  if (!item.date) return undefined;
+  return (
+    stays.find(
+      (a) => a.check_in_date && a.check_in_date <= item.date && (!a.check_out_date || item.date < a.check_out_date)
+    ) ?? stays.find((a) => a.check_out_date === item.date)
+  );
+}
+
+/**
+ * 沒有座標的行程要怎麼定位，不用定位或沒辦法定位時回傳 null。
+ * 住宿的名稱常查不到，一律用地址（行程填的地址，沒有就用當晚住宿的地址），不拿名稱查。
+ * 純交通（標題沒寫「→ 目的地」）查了也不準，略過。
+ */
+function locateTarget(
+  item: ItineraryItem,
+  stays: AccommodationItem[],
+  destination: string
+): LocateTarget | null {
+  if (item.lat !== null && item.lng !== null) return null;
+  const ownAddress = item.address?.trim() ?? '';
+
+  if (item.category === '住宿') {
+    const stay = findStay(item, stays);
+    const stayAddress = stay?.local_address.trim() ?? '';
+    if (stay && stay.lat !== null && stay.lng !== null && (!ownAddress || ownAddress === stayAddress)) {
+      return { id: item.id, point: { lat: stay.lat, lng: stay.lng } };
+    }
+    const address = ownAddress || stayAddress;
+    return address ? { id: item.id, query: address } : null;
+  }
+
+  if (!item.title.trim() && !ownAddress) return null;
+  if (item.category === '交通' && !item.title.includes('→') && !ownAddress) return null;
+  const query = itineraryQuery(item, destination);
+  return query ? { id: item.id, query } : null;
 }
 
 /**
@@ -79,13 +114,13 @@ function shouldAutoLocate(item: ItineraryItem): boolean {
  * 同一筆行程、同一個名稱在這次開啟期間只查一次。
  */
 function AutoLocate({
-  items,
+  targets,
   trip,
   center,
   onLocated,
   onPendingChange,
 }: {
-  items: ItineraryItem[];
+  targets: LocateTarget[];
   trip: TripItem;
   center: LatLng | null;
   onLocated: (located: Located[]) => void;
@@ -96,30 +131,37 @@ function AutoLocate({
 
   useEffect(() => {
     if (!places) return;
-    const todo = items
-      .filter(shouldAutoLocate)
-      .map((item) => ({ item, query: itineraryQuery(item, trip.destination) }))
-      .filter(({ item, query }) => query && !attempted.current.has(`${item.id}|${query}`));
+    const keyOf = (t: LocateTarget) =>
+      'point' in t ? `${t.id}|${t.point.lat},${t.point.lng}` : `${t.id}|${t.query}`;
+    const todo = targets.filter((t) => !attempted.current.has(keyOf(t)));
     if (todo.length === 0) return;
-    todo.forEach(({ item, query }) => attempted.current.add(`${item.id}|${query}`));
+    todo.forEach((t) => attempted.current.add(keyOf(t)));
 
-    onPendingChange(todo.length);
+    // 住宿清單已有座標的直接用，不必查 Google
+    const direct: Located[] = todo.flatMap((t) => ('point' in t ? [{ id: t.id, ...t.point }] : []));
+    const queries = todo.flatMap((t) => ('query' in t ? [t] : []));
+    if (queries.length === 0) {
+      onLocated(direct);
+      return;
+    }
+
+    onPendingChange(queries.length);
     void (async () => {
-      const located: Located[] = [];
-      for (const { item, query } of todo) {
+      const located: Located[] = [...direct];
+      for (const { id, query } of queries) {
         const point = await geocodeQuery(places, query, {
           region: trip.country_code,
           center,
           missKey: `${trip.id}|${query}`,
         });
-        if (point) located.push({ id: item.id, ...point });
+        if (point) located.push({ id, ...point });
       }
       if (located.length > 0) onLocated(located);
-      onPendingChange(-todo.length);
+      onPendingChange(-queries.length);
     })();
     // center 只當偏好位置，變動時不必重查
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, items, trip.id]);
+  }, [places, targets, trip.id]);
 
   return null;
 }
@@ -197,8 +239,8 @@ function PlaceSearchBox({
   };
 
   return (
-    <div className="absolute left-2 right-14 top-2 z-10">
-      <div className="flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 shadow-md">
+    <div className="relative">
+      <div className="flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-2 shadow-xs focus-within:border-brand-600">
         <Search className="h-4 w-4 shrink-0 text-ink-400" />
         <input
           type="search"
@@ -224,7 +266,7 @@ function PlaceSearchBox({
         )}
       </div>
       {(predictions.length > 0 || error) && input.trim().length >= 2 && (
-        <ul className="mt-1 overflow-hidden rounded-xl border border-ink-200 bg-white shadow-md">
+        <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-ink-200 bg-white shadow-md">
           {predictions.map((p) => (
             <li key={p.placeId}>
               <button
@@ -319,6 +361,7 @@ type SelectedPin =
 export function MapPoiPage({
   activeTrip,
   itinerary,
+  accommodations,
   pois,
   selectedDay,
   onSelectDay,
@@ -358,6 +401,15 @@ export function MapPoiPage({
   const mappedDayItems = useMemo(
     () => dayItinerary.filter((it) => it.lat !== null && it.lng !== null),
     [dayItinerary]
+  );
+
+  const locateTargets = useMemo(
+    () =>
+      dayItinerary.flatMap((it) => {
+        const target = locateTarget(it, accommodations, activeTrip.destination);
+        return target ? [target] : [];
+      }),
+    [dayItinerary, accommodations, activeTrip.destination]
   );
 
   const unmappedDayItems = useMemo(
@@ -591,23 +643,23 @@ export function MapPoiPage({
           </p>
         )}
 
-      {/* Google Maps Container */}
-      <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs">
-        {HAS_MAPS_KEY ? (
-          <div className="relative h-72 w-full sm:h-80">
-            <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
-              <AutoLocate
-                items={dayItinerary}
-                trip={activeTrip}
-                center={tripCenter}
-                onLocated={handleLocated}
-                onPendingChange={handlePendingChange}
-              />
-              <PlaceSearchBox
-                region={activeTrip.country_code}
-                center={tripCenter}
-                onPick={handlePickSearch}
-              />
+      {/* Google Maps Container：搜尋框在地圖正上方，不擋地圖 */}
+      {HAS_MAPS_KEY ? (
+        <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
+          <AutoLocate
+            targets={locateTargets}
+            trip={activeTrip}
+            center={tripCenter}
+            onLocated={handleLocated}
+            onPendingChange={handlePendingChange}
+          />
+          <div className="space-y-2">
+            <PlaceSearchBox
+              region={activeTrip.country_code}
+              center={tripCenter}
+              onPick={handlePickSearch}
+            />
+            <div className="h-72 w-full overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs sm:h-80">
               <GoogleMap
                 defaultCenter={focusPoints[0] ?? DEFAULT_CENTER}
                 defaultZoom={12}
@@ -736,9 +788,11 @@ export function MapPoiPage({
                     </InfoWindow>
                   )}
               </GoogleMap>
-            </APIProvider>
+            </div>
           </div>
-        ) : (
+        </APIProvider>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs">
           <div className="flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-ink-100 to-brand-50/70 px-5 py-7 text-center">
             <Compass className="h-9 w-9 text-brand-700" />
             <h3 className="text-sm font-bold text-ink-800">
@@ -750,8 +804,8 @@ export function MapPoiPage({
               即可顯示藍／橘雙色圖釘地圖。目前仍可透過下方清單計算距離並一鍵開啟手機原生導航！
             </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* POI Explorer List */}
       <section className="space-y-3">
