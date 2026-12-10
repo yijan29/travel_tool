@@ -6,7 +6,7 @@ import {
   resolveReadablePlaceName,
   type DirectionsOptions,
 } from './geo';
-import { lookupKoreanPlace } from './placeLookup';
+import { lookupKoreanPlace, type ResolvedPlace } from './placeLookup';
 
 /** 使用者選擇用哪個地圖 App 導航 */
 export type MapApp = 'google' | 'naver';
@@ -80,7 +80,7 @@ export interface NaverLinks {
  * Naver Map 導航連結。
  * Naver 的路線一定要有目的地座標，名稱只當路線上的標籤；沒有座標時改用文字搜尋。
  * 起點沒有座標時省略，Naver 會從目前位置出發。
- * searchText：需要文字搜尋時用的字（韓文地址），沒給就用目的地名稱。
+ * searchText：需要文字搜尋時用的字（電話，沒電話用韓文地址），沒給就用目的地名稱。
  */
 export function buildNaverMapLinks(
   {
@@ -144,7 +144,7 @@ function naverSearchWebUrl(query: string): string {
 
 /**
  * Naver 地點資訊：有座標就在該點插針（名稱當標籤），沒有座標用文字搜尋。
- * searchText：需要文字搜尋時用的字（韓文地址），沒給就用地名。
+ * searchText：需要文字搜尋時用的字（電話，沒電話用韓文地址），沒給就用地名。
  */
 export function buildNaverPlaceLinks(
   { name, lat, lng, mapsUrl, regionHint }: PlaceOptions,
@@ -180,13 +180,18 @@ export function buildPlaceHref(app: MapApp, options: PlaceOptions): string {
       );
 }
 
+/** Naver 文字搜尋用的字：電話最準，沒電話用韓文地址，都沒有回傳 undefined（改用地名） */
+function naverSearchText(place: ResolvedPlace | null): string | undefined {
+  return place?.phone || place?.address || undefined;
+}
+
 function isMobileDevice(): boolean {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
 /**
  * 先用 Google 把目的地（和起點）查成韓文名稱、地址與座標，再組 Naver 導航連結。
- * 路線靠座標（原本就有的座標優先），韓文名稱當標籤；要文字搜尋時用韓文地址。
+ * 路線靠座標（原本就有的座標優先），韓文名稱當標籤；要文字搜尋時先用電話，沒電話用韓文地址。
  * 查不到時沿用原本的地名。
  */
 export async function resolveNaverMapLinks(options: DirectionsOptions): Promise<NaverLinks> {
@@ -208,10 +213,10 @@ export async function resolveNaverMapLinks(options: DirectionsOptions): Promise<
     originName: origin?.name ?? (originQuery || options.originName),
     originLat: options.originLat ?? origin?.lat,
     originLng: options.originLng ?? origin?.lng,
-  }, dest?.address ?? undefined);
+  }, naverSearchText(dest));
 }
 
-/** 先用 Google 查出韓文名稱、地址與座標，再組 Naver 地點連結（文字搜尋時用地址） */
+/** 先用 Google 查出韓文名稱、電話、地址與座標，再組 Naver 地點連結（文字搜尋時先用電話，沒電話用地址） */
 export async function resolveNaverPlaceLinks(place: PlaceOptions): Promise<NaverLinks> {
   const query = resolveReadablePlaceName(place.name, place.mapsUrl, place.regionHint);
   const found = await lookupKoreanPlace(query);
@@ -221,7 +226,7 @@ export async function resolveNaverPlaceLinks(place: PlaceOptions): Promise<Naver
       lat: place.lat ?? found?.lat,
       lng: place.lng ?? found?.lng,
     },
-    found?.address ?? undefined
+    naverSearchText(found)
   );
 }
 

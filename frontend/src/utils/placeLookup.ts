@@ -1,14 +1,14 @@
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader';
 
 /**
- * 用 Google Places 把地名（常是中文）查成韓文名稱、韓文地址與座標，
+ * 用 Google Places 把地名（常是中文）查成韓文名稱、韓文地址、電話與座標，
  * 讓 Naver Map 找得到。結果存在 localStorage，同一個地名只查一次。
  */
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim();
-// v2 起多存韓文地址；舊的 v1 快取沒有地址，不再使用
-const CACHE_KEY = 'my_travel_pwa_place_ko_v2';
-const OLD_CACHE_KEYS = ['my_travel_pwa_place_ko_v1'];
+// v3 起多存電話；舊的快取沒有電話（v1 連地址都沒有），不再使用
+const CACHE_KEY = 'my_travel_pwa_place_ko_v3';
+const OLD_CACHE_KEYS = ['my_travel_pwa_place_ko_v1', 'my_travel_pwa_place_ko_v2'];
 const LOOKUP_TIMEOUT_MS = 2500;
 
 export interface ResolvedPlace {
@@ -16,6 +16,8 @@ export interface ResolvedPlace {
   name: string;
   /** Google 回傳的韓文地址（已去掉開頭的「대한민국」），沒有時為 null */
   address: string | null;
+  /** 韓國國內撥號格式的電話（例：0511234567，不含國碼與橫線），沒有時為 null */
+  phone: string | null;
   lat: number | null;
   lng: number | null;
 }
@@ -33,6 +35,17 @@ function dropOldCaches(): void {
 function cleanAddress(address: string | null | undefined): string | null {
   const cleaned = (address ?? '').replace(/^대한민국\s*/, '').trim();
   return cleaned || null;
+}
+
+/**
+ * 把 Google 的電話轉成 Naver 搜得到的格式：拿掉國碼 +82 改成開頭 0，並去掉橫線與空白。
+ * 例：+82 51-123-4567 → 0511234567
+ */
+function cleanPhone(international: string | null | undefined, national: string | null | undefined): string | null {
+  const intl = (international ?? '').replace(/\D/g, '');
+  if (intl.startsWith('82') && intl.length > 2) return `0${intl.slice(2).replace(/^0/, '')}`;
+  const nat = (national ?? '').replace(/\D/g, '');
+  return nat || null;
 }
 
 function readCache(): Cache {
@@ -64,7 +77,13 @@ async function searchGoogle(query: string): Promise<ResolvedPlace | null> {
   const { Place } = await importLibrary('places');
   const { places } = await Place.searchByText({
     textQuery: query,
-    fields: ['displayName', 'formattedAddress', 'location'],
+    fields: [
+      'displayName',
+      'formattedAddress',
+      'location',
+      'internationalPhoneNumber',
+      'nationalPhoneNumber',
+    ],
     language: 'ko',
     maxResultCount: 1,
   });
@@ -73,13 +92,14 @@ async function searchGoogle(query: string): Promise<ResolvedPlace | null> {
   return {
     name: top.displayName,
     address: cleanAddress(top.formattedAddress),
+    phone: cleanPhone(top.internationalPhoneNumber, top.nationalPhoneNumber),
     lat: top.location?.lat() ?? null,
     lng: top.location?.lng() ?? null,
   };
 }
 
 /**
- * 查詢地名的韓文名稱、韓文地址與座標。
+ * 查詢地名的韓文名稱、韓文地址、電話與座標。
  * 沒有 API key、查不到或逾時（2.5 秒）時回傳 null，呼叫端沿用原本的地名。
  */
 export async function lookupKoreanPlace(query: string): Promise<ResolvedPlace | null> {
