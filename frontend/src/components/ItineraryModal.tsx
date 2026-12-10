@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DurationInput } from './DurationInput';
 import { BedDouble, X } from 'lucide-react';
 import type { AccommodationItem, ItineraryItem, ItineraryStatus } from '../types/travel';
 import { ITINERARY_CATEGORIES, normalizeItineraryCategory } from '../utils/categories';
@@ -331,7 +332,12 @@ export function ItineraryModal({
             </div>
           </div>
 
-          <div className={`grid gap-2.5 ${isStay ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          <div>
+            <label className="mb-1 block font-medium text-ink-700">停留時間</label>
+            <DurationInput minutes={durationMin} onChange={setDurationMin} label="停留時間" />
+          </div>
+
+          <div className={`grid gap-2.5 ${isStay ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {!isStay && (
             <div>
               <label className="mb-1 block font-medium text-ink-700">分類</label>
@@ -349,17 +355,6 @@ export function ItineraryModal({
               </select>
             </div>
             )}
-            <div>
-              <label className="mb-1 block font-medium text-ink-700">停留(分)</label>
-              <input
-                type="number"
-                min={10}
-                step={10}
-                value={durationMin}
-                onChange={(e) => setDurationMin(Number(e.target.value))}
-                className="w-full rounded-xl border border-ink-200 px-3 py-2 focus:border-brand-600 focus:outline-none"
-              />
-            </div>
             <div>
               <label className="mb-1 block font-medium text-ink-700">狀態</label>
               <select

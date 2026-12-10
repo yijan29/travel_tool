@@ -51,6 +51,7 @@ import type {
 } from '../types/travel';
 import { AccommodationsPage } from './AccommodationsPage';
 import { useRememberedTab } from '../hooks/useRememberedTab';
+import { formatDuration } from '../utils/duration';
 import {
   type DirectionsOptions,
   resolveReadablePlaceName,
@@ -126,14 +127,6 @@ function SortableRow({
       {children({ attributes, listeners, setActivatorNodeRef })}
     </div>
   );
-}
-
-/** 分鐘數顯示成「1 小時 30 分」「45 分」「2 小時」 */
-function formatTravelTime(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} 分`;
-  return m === 0 ? `${h} 小時` : `${h} 小時 ${m} 分`;
 }
 
 /** 兩站之間的移動時間：使用者自己填（小時＋分鐘），點一下就能改，清空代表未填 */
@@ -225,7 +218,7 @@ function TravelTimeLeg({
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-ink-100 hover:text-ink-800"
         >
           <TrainFront className="h-3.5 w-3.5" />
-          {minutes === null ? '＋ 填移動時間' : `移動 ${formatTravelTime(minutes)}`}
+          {minutes === null ? '＋ 填移動時間' : `移動 ${formatDuration(minutes)}`}
           {minutes !== null && <Edit3 className="h-3 w-3 text-ink-400" />}
         </button>
       )}
@@ -769,7 +762,7 @@ export function ItineraryPage({
                               </span>
                             )}
                             <span className="text-[11px] text-ink-500">
-                              停留 {item.duration_min} 分
+                              停留 {formatDuration(item.duration_min)}
                             </span>
                           </div>
 

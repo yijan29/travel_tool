@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DurationInput } from './DurationInput';
 import { AlertTriangle, MapPin, X } from 'lucide-react';
 import type { ItineraryItem, TripItem } from '../types/travel';
 import { ITINERARY_CATEGORIES } from '../utils/categories';
@@ -75,7 +76,7 @@ export function AddPlacePanel({
   const timeZone = trip.timezone || 'Asia/Seoul';
   const [title, setTitle] = useState(place.name);
   const [category, setCategory] = useState('景點');
-  const [durationMin, setDurationMin] = useState('60');
+  const [durationMin, setDurationMin] = useState(60);
   const [submitting, setSubmitting] = useState(false);
   const [timeSlot, setTimeSlot] = useState(() => suggestTime(ordered, position));
   // 使用者自己改過時間，換天數或位置時就不再自動帶
@@ -216,7 +217,7 @@ export function AddPlacePanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block font-medium text-ink-700">時間</label>
               <input
@@ -227,17 +228,6 @@ export function AddPlacePanel({
                   setTimeTouched(true);
                 }}
                 required
-                className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-ink-700">停留（分）</label>
-              <input
-                type="number"
-                min={0}
-                step={15}
-                value={durationMin}
-                onChange={(e) => setDurationMin(e.target.value)}
                 className="w-full rounded-xl border border-ink-200 px-2.5 py-2 focus:border-brand-600 focus:outline-none"
               />
             </div>
@@ -253,6 +243,11 @@ export function AddPlacePanel({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-medium text-ink-700">停留時間</label>
+            <DurationInput minutes={durationMin} onChange={setDurationMin} label="停留時間" />
           </div>
 
           {plan.timeConflict && (
