@@ -160,6 +160,7 @@ function normalizeChecklist(
     note: String(item.note || ''),
     packed_by: String(item.packed_by || ''),
     owner: String(item.owner || ''),
+    sort_order: toNumberOrNull(item.sort_order),
   }));
 }
 

@@ -96,6 +96,7 @@ export function App() {
     createNote,
     updateNote,
     updateNotesBatch,
+    updateChecklistBatch,
     renameMember,
     removeMember,
     deleteNote,
@@ -386,6 +387,7 @@ export function App() {
               onToggleChecklistMember: toggleChecklistMember,
               onUpdateTrip: updateTrip,
               onDeleteChecklist: deleteChecklistItem,
+              onReorderChecklist: updateChecklistBatch,
             }}
           />
         )}

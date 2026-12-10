@@ -473,7 +473,7 @@ const OPTIONAL_COLUMNS = {
   Itinerary: ['sort_order', 'travel_min', 'time_zone', 'images', 'links', 'address'],
   Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],
-  Checklist: ['packed_by', 'owner'],
+  Checklist: ['packed_by', 'owner', 'sort_order'],
   Notes: ['owner', 'images', 'sort_order', 'tag'],
 };
 

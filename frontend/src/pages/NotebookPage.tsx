@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -12,10 +12,8 @@ import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import {
   BookOpen,
   CheckSquare,
@@ -30,6 +28,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { PlaceLink } from '../components/PlaceLink';
+import { SortableItem, type DragHandleProps } from '../components/SortableItem';
 import { ImageThumbStrip } from '../components/ImageAttachments';
 import {
   NoteFormModal,
@@ -84,38 +83,6 @@ function compareShopping(a: NoteItem, b: NoteItem): number {
   const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
   if (ao !== bo) return ao < bo ? -1 : 1;
   return a.created_at.localeCompare(b.created_at);
-}
-
-type DragHandleProps = Pick<
-  ReturnType<typeof useSortable>,
-  'attributes' | 'listeners' | 'setActivatorNodeRef'
->;
-
-/** 可拖曳的一項；只有把手能拖，其他地方照常點擊與捲動 */
-function SortableItem({
-  id,
-  children,
-}: {
-  id: string;
-  children: (handle: DragHandleProps) => ReactNode;
-}) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id });
-  return (
-    <li
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        position: 'relative',
-        zIndex: isDragging ? 20 : undefined,
-        background: isDragging ? 'white' : undefined,
-        boxShadow: isDragging ? '0 6px 16px rgb(0 0 0 / 0.12)' : undefined,
-      }}
-    >
-      {children({ attributes, listeners, setActivatorNodeRef })}
-    </li>
-  );
 }
 
 export function NotebookPage({

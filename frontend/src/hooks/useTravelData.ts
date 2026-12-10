@@ -871,6 +871,19 @@ export function useTravelData() {
     [data, persist, syncMutation]
   );
 
+  /** 打包清單拖曳排序：一次更新好幾項的 sort_order */
+  const updateChecklistBatch = useCallback(
+    async (changed: ChecklistItem[]) => {
+      if (changed.length === 0) return;
+      const byId = new Map(changed.map((c) => [c.id, c]));
+      persist({ ...data, checklist: data.checklist.map((c) => byId.get(c.id) ?? c) });
+      for (const item of changed) {
+        await syncMutation('Checklist', 'update', { ...item, sort_order: item.sort_order ?? '' });
+      }
+    },
+    [data, persist, syncMutation]
+  );
+
   const updateNotesBatch = useCallback(
     async (changed: NoteItem[]) => {
       if (changed.length === 0) return;
@@ -1086,6 +1099,7 @@ export function useTravelData() {
     createNote,
     updateNote,
     updateNotesBatch,
+    updateChecklistBatch,
     renameMember,
     removeMember,
     deleteNote,

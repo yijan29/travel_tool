@@ -101,7 +101,8 @@ export type ChecklistCategory = '證件金錢' | '電子3C' | '衣物日用' | '
 export interface ChecklistItem {
   id: string;
   trip_id: string;
-  category: ChecklistCategory;
+  /** 內建分類（ChecklistCategory）或旅伴自己新增的分類（只出現在他自己的清單） */
+  category: ChecklistCategory | string;
   item_name: string;
   is_packed: boolean;
   note: string;
@@ -109,6 +110,8 @@ export interface ChecklistItem {
   packed_by?: string;
   /** 這項是誰的清單；空字串＝大家都要帶（用 packed_by 記每個人帶了沒） */
   owner?: string;
+  /** 分類裡手動拖曳的順序；沒排過的是 null，照原本的順序排在後面 */
+  sort_order?: number | null;
 }
 
 /**

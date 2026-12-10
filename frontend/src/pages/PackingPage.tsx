@@ -1,5 +1,21 @@
 import { useMemo, useState } from 'react';
-import { CheckSquare, Plus, Square, Trash2 } from 'lucide-react';
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CheckSquare, GripVertical, Plus, Square, Trash2 } from 'lucide-react';
+import { SortableItem } from '../components/SortableItem';
 import { useTripOwner } from '../hooks/useTripOwner';
 import type { ChecklistCategory, ChecklistItem, TripItem } from '../types/travel';
 import { parseNames } from '../utils/split';
@@ -12,6 +28,8 @@ export interface PackingPageProps {
   onToggleChecklistMember: (item: ChecklistItem, name: string) => Promise<void>;
   onUpdateTrip: (trip: TripItem) => Promise<void>;
   onDeleteChecklist: (id: string) => Promise<void>;
+  /** 拖曳排序後，一次更新有變動的項目 */
+  onReorderChecklist: (changed: ChecklistItem[]) => Promise<void>;
 }
 
 const CHECKLIST_CATEGORIES: ChecklistCategory[] = [
@@ -21,6 +39,10 @@ const CHECKLIST_CATEGORIES: ChecklistCategory[] = [
   '常備藥品',
   '其他',
 ];
+
+const NEW_CATEGORY_OPTION = '__new_category__';
+
+const isBuiltinCategory = (c: string) => (CHECKLIST_CATEGORIES as string[]).includes(c);
 
 /** P 的清單＝P 自己列的＋大家都要帶的（owner 空白）；沒有旅伴時就是整份清單 */
 function itemsFor(checklist: ChecklistItem[], name: string, hasMembers: boolean): ChecklistItem[] {
@@ -39,6 +61,7 @@ export function PackingPage({
   onToggleChecklist,
   onToggleChecklistMember,
   onDeleteChecklist,
+  onReorderChecklist,
 }: PackingPageProps) {
   // 旅伴名單和記帳頁共用旅程的 members 欄位
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
@@ -46,7 +69,7 @@ export function PackingPage({
 
   // Packing form state
   const [newItemName, setNewItemName] = useState('');
-  const [newCategory, setNewCategory] = useState<ChecklistCategory>('證件金錢');
+  const [newCategory, setNewCategory] = useState<string>('證件金錢');
   const [newNote, setNewNote] = useState('');
 
   // 看誰的清單：這支手機選的「我是誰」，在備忘錄頁上方的「我是」選單切換，和備忘錄、個人記帳共用
@@ -64,13 +87,74 @@ export function PackingPage({
   // 新增到「只有我」或「大家都要帶」
   const [forEveryone, setForEveryone] = useState(false);
 
-  const groupedChecklist = useMemo(() => {
-    return CHECKLIST_CATEGORIES.map((category) => ({
-      category,
-      items: visibleItems.filter((c) => c.category === category),
-    })).filter((group) => group.items.length > 0);
+  // 自己新增的分類：從自己的項目找出來，只出現在自己的清單；
+  // 剛建立還沒放東西的分類先記在這支手機的畫面上，放了第一個項目就會一直在
+  // 依旅伴分開記，切換「我是」時不會帶到別人的清單
+  const [draftCategories, setDraftCategories] = useState<Record<string, string[]>>({});
+  const customCategories = useMemo(() => {
+    const used = visibleItems.map((c) => c.category).filter((c) => c && !isBuiltinCategory(c));
+    return Array.from(new Set([...used, ...(draftCategories[person] ?? [])]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checklist, person, hasMembers]);
+  }, [checklist, person, hasMembers, draftCategories]);
+  // 「其他」一律放最後
+  const allCategories = useMemo(
+    () => [...CHECKLIST_CATEGORIES.filter((c) => c !== '其他'), ...customCategories, '其他'],
+    [customCategories]
+  );
+  // 換人後選到的分類不在他的清單裡，就回到第一個內建分類
+  const category = allCategories.includes(newCategory) ? newCategory : CHECKLIST_CATEGORIES[0];
+  const isCustom = !isBuiltinCategory(category);
+
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [categoryDraft, setCategoryDraft] = useState('');
+  const addCategory = () => {
+    const name = categoryDraft.trim();
+    setCategoryDraft('');
+    setAddingCategory(false);
+    if (!name) return;
+    if (!allCategories.includes(name)) {
+      setDraftCategories((all) => ({ ...all, [person]: [...(all[person] ?? []), name] }));
+    }
+    setNewCategory(name);
+    // 自己的分類只放自己的東西，別人看不到這個分類
+    if (!isBuiltinCategory(name)) setForEveryone(false);
+  };
+
+  const groupedChecklist = useMemo(() => {
+    // 手動排過的照 sort_order，沒排過的（新加的）照原本順序排在後面
+    const position = new Map(checklist.map((c, i) => [c.id, i]));
+    const byOrder = (a: ChecklistItem, b: ChecklistItem) => {
+      const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
+      const bo = b.sort_order ?? Number.POSITIVE_INFINITY;
+      if (ao !== bo) return ao < bo ? -1 : 1;
+      return (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0);
+    };
+    return allCategories
+      .map((category) => ({
+        category,
+        items: visibleItems.filter((c) => (c.category || '其他') === category).sort(byOrder),
+      }))
+      .filter((group) => group.items.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checklist, person, hasMembers, allCategories]);
+
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  /** 同一個分類裡拖曳；整組重新編號，只送有變的 */
+  const handleDragEnd = (list: ChecklistItem[]) => (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = list.findIndex((c) => c.id === active.id);
+    const to = list.findIndex((c) => c.id === over.id);
+    if (from === -1 || to === -1) return;
+    const changed = arrayMove(list, from, to)
+      .map((c, i): ChecklistItem | null => (c.sort_order === i ? null : { ...c, sort_order: i }))
+      .filter((c): c is ChecklistItem => c !== null);
+    void onReorderChecklist(changed);
+  };
 
   // 送出中鎖住 ＋，避免連按新增好幾筆
   const [adding, setAdding] = useState(false);
@@ -80,11 +164,12 @@ export function PackingPage({
     setAdding(true);
     try {
       await onCreateChecklist({
-        category: newCategory,
+        category,
         item_name: newItemName.trim(),
         is_packed: false,
         note: newNote.trim(),
-        owner: hasMembers && !forEveryone ? person : '',
+        // 自訂分類的項目一律只放自己的清單
+        owner: hasMembers && (!forEveryone || isCustom) ? person : '',
       });
     } finally {
       setAdding(false);
@@ -101,19 +186,60 @@ export function PackingPage({
             onSubmit={handleAddChecklist}
             className="space-y-2 rounded-2xl border border-ink-200 bg-white p-3.5 shadow-xs"
           >
+            {addingCategory && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={categoryDraft}
+                  onChange={(e) => setCategoryDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCategory();
+                    }
+                    if (e.key === 'Escape') setAddingCategory(false);
+                  }}
+                  placeholder="新分類名稱（例：保養品）"
+                  aria-label="新分類名稱"
+                  className="min-w-0 flex-1 rounded-xl border border-brand-300 px-3 py-2 text-xs focus:border-brand-600 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={addCategory}
+                  className="shrink-0 rounded-xl bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800"
+                >
+                  加入
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddingCategory(false)}
+                  className="shrink-0 rounded-xl px-2 py-2 text-xs font-bold text-ink-500 hover:bg-ink-100"
+                >
+                  取消
+                </button>
+              </div>
+            )}
             <div className="flex gap-2">
               <select
-                value={newCategory}
-                onChange={(e) =>
-                  setNewCategory(e.target.value as ChecklistCategory)
-                }
-                className="rounded-xl border border-ink-200 bg-ink-50 px-2.5 py-2 text-xs font-semibold text-ink-700"
+                value={category}
+                onChange={(e) => {
+                  if (e.target.value === NEW_CATEGORY_OPTION) {
+                    setAddingCategory(true);
+                    return;
+                  }
+                  setNewCategory(e.target.value);
+                  if (!isBuiltinCategory(e.target.value)) setForEveryone(false);
+                }}
+                aria-label="分類"
+                className="max-w-[7.5rem] rounded-xl border border-ink-200 bg-ink-50 px-2.5 py-2 text-xs font-semibold text-ink-700"
               >
-                {CHECKLIST_CATEGORIES.map((c) => (
+                {allCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
+                <option value={NEW_CATEGORY_OPTION}>＋ 新增分類…</option>
               </select>
               <input
                 type="text"
@@ -151,8 +277,9 @@ export function PackingPage({
                     type="button"
                     role="radio"
                     aria-checked={forEveryone === value}
+                    disabled={value && isCustom}
                     onClick={() => setForEveryone(value)}
-                    className={`rounded-full border px-2.5 py-1 ${
+                    className={`rounded-full border px-2.5 py-1 disabled:opacity-40 ${
                       forEveryone === value
                         ? 'border-brand-600 bg-brand-50 text-brand-800'
                         : 'border-ink-200 text-ink-500'
@@ -162,6 +289,11 @@ export function PackingPage({
                   </button>
                 ))}
               </div>
+            )}
+            {hasMembers && isCustom && (
+              <p className="text-[11px] text-ink-500">
+                「{category}」是你自己的分類，只會出現在你的清單上。
+              </p>
             )}
           </form>
 
@@ -175,6 +307,12 @@ export function PackingPage({
                 <div className="border-b border-ink-100 bg-ink-50 px-4 py-2 text-xs font-bold text-ink-600">
                   {category}（{items.filter(isItemDone).length}/{items.length}）
                 </div>
+                <DndContext
+                  sensors={dragSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd(items)}
+                >
+                <SortableContext items={items.map((c) => c.id)} strategy={verticalListSortingStrategy}>
                 <ul className="divide-y divide-ink-100">
                   {items.map((item) => {
                     const done = isItemDone(item);
@@ -183,7 +321,9 @@ export function PackingPage({
                       ? members.filter((m) => parseNames(item.packed_by).includes(m))
                       : [];
                     return (
-                      <li key={item.id} className="flex items-start gap-3 px-4 py-3">
+                      <SortableItem key={item.id} id={item.id} className="flex items-start gap-3 px-4 py-3">
+                        {(handle) => (
+                        <>
                         <button
                           type="button"
                           onClick={() => toggleItem(item)}
@@ -220,10 +360,27 @@ export function PackingPage({
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
-                      </li>
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            ref={handle.setActivatorNodeRef}
+                            {...handle.attributes}
+                            {...handle.listeners}
+                            title="按住拖曳調整順序"
+                            aria-label={`拖曳調整「${item.item_name}」的順序`}
+                            className="-mr-1 shrink-0 cursor-grab touch-none rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-600 active:cursor-grabbing"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
+                        )}
+                        </>
+                        )}
+                      </SortableItem>
                     );
                   })}
                 </ul>
+                </SortableContext>
+                </DndContext>
               </section>
             ))}
           </div>
