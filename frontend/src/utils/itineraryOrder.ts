@@ -71,3 +71,41 @@ export function buildReorderChanges(
   });
   return changed;
 }
+
+const NEW_ID = '__new__';
+
+/**
+ * 把新行程插到一天中第 position 個位置（0 = 最前面，ordered.length = 最後）。
+ * - 依時間本來就會排在那個位置：不寫 sort_order，維持照時間排
+ * - 否則整天寫入 sort_order（1..n），新行程固定在選的位置
+ * 原本接在插入點後面的那站，上一站換了，移動時間清空。
+ * 回傳新行程要帶的 sort_order／travel_min，以及其他要一起更新的行程。
+ */
+export function planInsert(
+  ordered: ItineraryItem[],
+  draft: Omit<ItineraryItem, 'id' | 'trip_id'>,
+  position: number,
+  destTimeZone: string
+): {
+  item: Omit<ItineraryItem, 'id' | 'trip_id'>;
+  changed: ItineraryItem[];
+  timeConflict: boolean;
+} {
+  const probe: ItineraryItem = { ...draft, id: NEW_ID, trip_id: '', sort_order: null };
+  const after = [...ordered.slice(0, position), probe, ...ordered.slice(position)];
+  const conflicts = findTimeConflicts(after, destTimeZone);
+  const next = ordered[position];
+  const timeConflict = conflicts.has(NEW_ID) || (next ? conflicts.has(next.id) : false);
+
+  const landed = sortDayItems([...ordered, probe], destTimeZone).findIndex((it) => it.id === NEW_ID);
+  if (landed === position) {
+    const changed =
+      next && next.travel_min !== null && next.travel_min !== undefined
+        ? [{ ...next, travel_min: null }]
+        : [];
+    return { item: { ...draft, sort_order: null, travel_min: null }, changed, timeConflict };
+  }
+
+  const changed = buildReorderChanges(ordered, after).filter((it) => it.id !== NEW_ID);
+  return { item: { ...draft, sort_order: position + 1, travel_min: null }, changed, timeConflict };
+}

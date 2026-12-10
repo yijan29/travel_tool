@@ -73,6 +73,7 @@ export function App() {
     lockAndLogout,
     syncFromCloud,
     createItinerary,
+    insertItinerary,
     updateItinerary,
     updateItineraryBatch,
     deleteItinerary,
@@ -330,6 +331,7 @@ export function App() {
             onSelectDay={setSelectedDay}
             onAddPoiToDay={createItinerary}
             onUpdateItineraryBatch={updateItineraryBatch}
+            onInsertItinerary={insertItinerary}
           />
         )}
 

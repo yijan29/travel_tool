@@ -20,6 +20,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { AddPlacePanel } from '../components/AddPlacePanel';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import type { AccommodationItem, ItineraryItem, PoiItem, TripItem } from '../types/travel';
@@ -50,6 +51,11 @@ interface MapPoiPageProps {
   onAddPoiToDay: (item: Omit<ItineraryItem, 'id' | 'trip_id'>) => Promise<void>;
   /** 自動定位後把查到的座標寫回行程 */
   onUpdateItineraryBatch: (items: ItineraryItem[]) => Promise<void>;
+  /** 搜尋到的地點插到指定位置：新增一筆並一起更新要重排的行程 */
+  onInsertItinerary: (
+    item: Omit<ItineraryItem, 'id' | 'trip_id'>,
+    changed: ItineraryItem[]
+  ) => Promise<void>;
 }
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim();
@@ -62,6 +68,9 @@ const HAS_MAPS_KEY = Boolean(
 const DEFAULT_CENTER = { lat: 35.1587, lng: 129.1604 };
 
 const ROUTE_COLOR = '#2563eb';
+
+/** 加入行程預覽時，新地點在路線裡的暫時 id */
+const PREVIEW_ID = '__preview__';
 
 type LatLng = { lat: number; lng: number };
 
@@ -367,15 +376,23 @@ export function MapPoiPage({
   onSelectDay,
   onAddPoiToDay,
   onUpdateItineraryBatch,
+  onInsertItinerary,
 }: MapPoiPageProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>('全部');
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(null);
   // 換到別的分頁再回來，停在上次選的圖層
   const [mapLayer, setMapLayer] = useRememberedTab<MapLayer>('map_layer', MAP_LAYER_IDS, 'day');
   const [searchResult, setSearchResult] = useState<FoundPlace | null>(null);
+  const [addingPlace, setAddingPlace] = useState<FoundPlace | null>(null);
+  // 加入行程時新地點要插在當天第幾個（0 = 最前面）
+  const [insertPosition, setInsertPosition] = useState(0);
+  const mapBlockRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [locatingCount, setLocatingCount] = useState(0);
-  const showDay = mapLayer !== 'pois';
-  const showPois = mapLayer !== 'day';
+  // 加入行程時只看當天路線，景點池先收起來
+  const previewing = addingPlace !== null;
+  const showDay = mapLayer !== 'pois' || previewing;
+  const showPois = mapLayer !== 'day' && !previewing;
 
   const dayList = useMemo(
     () => buildDayList(activeTrip, itinerary, selectedDay),
@@ -417,9 +434,26 @@ export function MapPoiPage({
     [dayItinerary]
   );
 
+  // 加入行程時：地圖畫出新地點插進去後的路線
+  const routeItems = useMemo(() => {
+    if (!addingPlace) return mappedDayItems;
+    const preview = {
+      id: PREVIEW_ID,
+      title: addingPlace.name,
+      time_slot: '',
+      lat: addingPlace.lat,
+      lng: addingPlace.lng,
+    } as ItineraryItem;
+    return [
+      ...dayItinerary.slice(0, insertPosition),
+      preview,
+      ...dayItinerary.slice(insertPosition),
+    ].filter((it) => it.lat !== null && it.lng !== null);
+  }, [addingPlace, insertPosition, dayItinerary, mappedDayItems]);
+
   const dayPath = useMemo<LatLng[]>(
-    () => mappedDayItems.map((it) => ({ lat: it.lat as number, lng: it.lng as number })),
-    [mappedDayItems]
+    () => routeItems.map((it) => ({ lat: it.lat as number, lng: it.lng as number })),
+    [routeItems]
   );
 
   const filteredPois = useMemo(() => {
@@ -505,25 +539,38 @@ export function MapPoiPage({
     return `${String(nextHour).padStart(2, '0')}:${mStr || '00'}`;
   };
 
-  const handleAddSearchResult = async (place: FoundPlace) => {
-    await onAddPoiToDay({
-      day_num: selectedDay,
-      date: dayDate,
-      time_slot: nextTimeSlot(),
-      duration_min: 60,
-      title: place.name,
-      category: '景點',
-      transit_note: '',
-      note: '',
-      lat: place.lat,
-      lng: place.lng,
-      maps_url: place.mapsUrl,
-      status: 'planned',
-      address: place.address,
-    });
+  const handleSaveSearchResult = async (
+    item: Omit<ItineraryItem, 'id' | 'trip_id'>,
+    changed: ItineraryItem[]
+  ) => {
+    await onInsertItinerary(item, changed);
     setSearchResult(null);
     setSelectedPin(null);
   };
+
+  const openAddPanel = (place: FoundPlace) => {
+    setAddingPlace(place);
+    setInsertPosition(dayItinerary.length);
+    setSelectedPin(null);
+  };
+
+  const closeAddPanel = () => setAddingPlace(null);
+
+  // 加入面板開著時換天（面板或頁面上方的 Day 按鈕都算），預設放到那天最後
+  const dayCountRef = useRef(dayItinerary.length);
+  dayCountRef.current = dayItinerary.length;
+  useEffect(() => {
+    setInsertPosition(dayCountRef.current);
+  }, [selectedDay]);
+
+  // 打開加入面板：地圖固定在頁首下方，捲到讓地圖在上、面板在下
+  useEffect(() => {
+    if (!addingPlace) return;
+    setHeaderHeight(document.querySelector('header')?.getBoundingClientRect().height ?? 0);
+    window.requestAnimationFrame(() =>
+      mapBlockRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
+  }, [addingPlace]);
 
   const handleChangeLayer = (layer: MapLayer) => {
     setMapLayer(layer);
@@ -653,13 +700,24 @@ export function MapPoiPage({
             onLocated={handleLocated}
             onPendingChange={handlePendingChange}
           />
-          <div className="space-y-2">
-            <PlaceSearchBox
-              region={activeTrip.country_code}
-              center={tripCenter}
-              onPick={handlePickSearch}
-            />
-            <div className="h-72 w-full overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs sm:h-80">
+          {/* 加入行程時地圖固定在頁首下方，捲動面板時還看得到路線 */}
+          <div
+            ref={mapBlockRef}
+            className={previewing ? 'sticky z-10 bg-ink-50 py-2' : 'space-y-2'}
+            style={previewing ? { top: headerHeight, scrollMarginTop: headerHeight } : undefined}
+          >
+            {!previewing && (
+              <PlaceSearchBox
+                region={activeTrip.country_code}
+                center={tripCenter}
+                onPick={handlePickSearch}
+              />
+            )}
+            <div
+              className={`w-full overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs ${
+                previewing ? 'h-56 sm:h-72' : 'h-72 sm:h-80'
+              }`}
+            >
               <GoogleMap
                 defaultCenter={focusPoints[0] ?? DEFAULT_CENTER}
                 defaultZoom={12}
@@ -669,26 +727,43 @@ export function MapPoiPage({
               >
                 <MapAutoFit
                   points={focusPoints}
-                  triggerKey={`${activeTrip.id}-${selectedDay}-${mapLayer}`}
+                  triggerKey={`${activeTrip.id}-${selectedDay}-${mapLayer}-${addingPlace?.name ?? ''}`}
                 />
 
                 {showDay && <DayRoute path={dayPath} />}
 
-                {showDay && mappedDayItems.map((item, idx) => (
-                  <AdvancedMarker
-                    key={item.id}
-                    position={{ lat: item.lat as number, lng: item.lng as number }}
-                    title={`${item.time_slot} ${item.title}`}
-                    onClick={() => setSelectedPin({ type: 'itinerary', item })}
-                  >
-                    <Pin
-                      background="#2563eb"
-                      borderColor="#1d4ed8"
-                      glyphColor="#ffffff"
-                      glyph={String(idx + 1)}
-                    />
-                  </AdvancedMarker>
-                ))}
+                {showDay && routeItems.map((item, idx) =>
+                  item.id === PREVIEW_ID ? (
+                    <AdvancedMarker
+                      key={item.id}
+                      position={{ lat: item.lat as number, lng: item.lng as number }}
+                      title={item.title}
+                      zIndex={1000}
+                    >
+                      <Pin
+                        background="#16a34a"
+                        borderColor="#15803d"
+                        glyphColor="#ffffff"
+                        glyph={String(idx + 1)}
+                        scale={1.2}
+                      />
+                    </AdvancedMarker>
+                  ) : (
+                    <AdvancedMarker
+                      key={item.id}
+                      position={{ lat: item.lat as number, lng: item.lng as number }}
+                      title={`${item.time_slot} ${item.title}`}
+                      onClick={() => setSelectedPin({ type: 'itinerary', item })}
+                    >
+                      <Pin
+                        background="#2563eb"
+                        borderColor="#1d4ed8"
+                        glyphColor="#ffffff"
+                        glyph={String(idx + 1)}
+                      />
+                    </AdvancedMarker>
+                  )
+                )}
 
                 {showPois && filteredPois
                   .filter(({ poi }) => poi.lat !== null && poi.lng !== null)
@@ -707,7 +782,7 @@ export function MapPoiPage({
                     </AdvancedMarker>
                   ))}
 
-                {searchResult && (
+                {searchResult && !previewing && (
                   <AdvancedMarker
                     position={{ lat: searchResult.lat, lng: searchResult.lng }}
                     title={searchResult.name}
@@ -737,11 +812,11 @@ export function MapPoiPage({
                             <div className="mt-1 flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => void handleAddSearchResult(selectedPin.item)}
+                                onClick={() => openAddPanel(selectedPin.item)}
                                 className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white"
                               >
                                 <PlusCircle className="h-3.5 w-3.5" />
-                                加入 Day {selectedDay}
+                                加入行程
                               </button>
                               <button
                                 type="button"
@@ -805,6 +880,23 @@ export function MapPoiPage({
             </p>
           </div>
         </div>
+      )}
+
+      {addingPlace && (
+        <AddPlacePanel
+          key={`${addingPlace.lat},${addingPlace.lng}`}
+          place={addingPlace}
+          trip={activeTrip}
+          dayList={dayList}
+          dateByDay={dateByDay}
+          day={selectedDay}
+          onDayChange={onSelectDay}
+          ordered={dayItinerary}
+          position={insertPosition}
+          onPositionChange={setInsertPosition}
+          onSave={handleSaveSearchResult}
+          onClose={closeAddPanel}
+        />
       )}
 
       {/* POI Explorer List */}

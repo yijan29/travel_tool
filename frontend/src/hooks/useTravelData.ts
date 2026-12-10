@@ -622,6 +622,28 @@ export function useTravelData() {
     [activeTrip.id, data, persist, showToast, syncMutation]
   );
 
+  /** 新增行程並同時更新其他行程（插到指定位置時要重排 sort_order）；本機只寫一次 */
+  const insertItinerary = useCallback(
+    async (item: Omit<ItineraryItem, 'id' | 'trip_id'>, changed: ItineraryItem[]) => {
+      const created: ItineraryItem = {
+        ...item,
+        id: `it-${Date.now()}`,
+        trip_id: activeTrip.id,
+      };
+      const byId = new Map(changed.map((it) => [it.id, it]));
+      persist({
+        ...data,
+        itinerary: [...data.itinerary.map((it) => byId.get(it.id) ?? it), created],
+      });
+      showToast(`已新增行程：${created.title}`);
+      await syncMutation('Itinerary', 'create', toItineraryRow(created));
+      for (const it of changed) {
+        await syncMutation('Itinerary', 'update', toItineraryRow(it));
+      }
+    },
+    [activeTrip.id, data, persist, showToast, syncMutation]
+  );
+
   const updateItinerary = useCallback(
     async (item: ItineraryItem) => {
       persist({
@@ -1022,6 +1044,7 @@ export function useTravelData() {
     handleUnauthorized,
     syncFromCloud,
     createItinerary,
+    insertItinerary,
     updateItinerary,
     updateItineraryBatch,
     deleteItinerary,
