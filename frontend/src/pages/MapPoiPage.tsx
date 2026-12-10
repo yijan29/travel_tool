@@ -29,6 +29,7 @@ import {
 } from '../utils/geo';
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
 import { sortDayItems } from '../utils/itineraryOrder';
+import { useRememberedTab } from '../hooks/useRememberedTab';
 import {
   centerOf,
   fetchPredictionPlace,
@@ -302,6 +303,8 @@ function DayRoute({ path }: { path: LatLng[] }) {
 
 type MapLayer = 'day' | 'pois' | 'all';
 
+const MAP_LAYER_IDS: readonly MapLayer[] = ['day', 'pois', 'all'];
+
 const MAP_LAYERS: { id: MapLayer; label: string }[] = [
   { id: 'day', label: '當天行程' },
   { id: 'pois', label: '景點池' },
@@ -324,7 +327,8 @@ export function MapPoiPage({
 }: MapPoiPageProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>('全部');
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(null);
-  const [mapLayer, setMapLayer] = useState<MapLayer>('day');
+  // 換到別的分頁再回來，停在上次選的圖層
+  const [mapLayer, setMapLayer] = useRememberedTab<MapLayer>('map_layer', MAP_LAYER_IDS, 'day');
   const [searchResult, setSearchResult] = useState<FoundPlace | null>(null);
   const [locatingCount, setLocatingCount] = useState(0);
   const showDay = mapLayer !== 'pois';
@@ -353,6 +357,11 @@ export function MapPoiPage({
 
   const mappedDayItems = useMemo(
     () => dayItinerary.filter((it) => it.lat !== null && it.lng !== null),
+    [dayItinerary]
+  );
+
+  const unmappedDayItems = useMemo(
+    () => dayItinerary.filter((it) => it.lat === null || it.lng === null),
     [dayItinerary]
   );
 
@@ -572,10 +581,13 @@ export function MapPoiPage({
       )}
       {showDay &&
         locatingCount === 0 &&
-        dayItinerary.length > 0 &&
-        mappedDayItems.length < dayItinerary.length && (
-          <p className="text-[11px] text-ink-500">
-            Day {selectedDay} 有 {dayItinerary.length - mappedDayItems.length} 個行程查不到位置，沒畫在地圖上。可以在行程裡填地址或座標。
+        unmappedDayItems.length > 0 && (
+          <p className="text-[11px] leading-relaxed text-ink-500">
+            Day {selectedDay} 有 {unmappedDayItems.length} 個行程查不到位置，沒畫在地圖上：
+            <span className="font-semibold text-ink-700">
+              {unmappedDayItems.map((it) => it.title || it.address || '（未命名）').join('、')}
+            </span>
+            。可以在行程裡填地址或座標。
           </p>
         )}
 
