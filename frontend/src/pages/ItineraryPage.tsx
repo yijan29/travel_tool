@@ -128,7 +128,15 @@ function SortableRow({
   );
 }
 
-/** 兩站之間的移動時間：使用者自己填，點一下就能改，清空代表未填 */
+/** 分鐘數顯示成「1 小時 30 分」「45 分」「2 小時」 */
+function formatTravelTime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} 分`;
+  return m === 0 ? `${h} 小時` : `${h} 小時 ${m} 分`;
+}
+
+/** 兩站之間的移動時間：使用者自己填（小時＋分鐘），點一下就能改，清空代表未填 */
 function TravelTimeLeg({
   minutes,
   onSave,
@@ -137,37 +145,66 @@ function TravelTimeLeg({
   onSave: (value: number | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [hoursDraft, setHoursDraft] = useState('');
+  const [minutesDraft, setMinutesDraft] = useState('');
+
+  const parsePart = (text: string): number | null | undefined => {
+    const trimmed = text.trim();
+    if (trimmed === '') return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n >= 0 ? n : undefined; // undefined = 打錯字
+  };
 
   const commit = () => {
     setEditing(false);
-    const trimmed = draft.trim();
-    const parsed = trimmed === '' ? null : Math.round(Number(trimmed));
-    const next = parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-    if (trimmed !== '' && next === null) return; // 打錯字就當沒改
+    const h = parsePart(hoursDraft);
+    const m = parsePart(minutesDraft);
+    if (h === undefined || m === undefined) return; // 打錯字就當沒改
+    // 兩格都空白＝清掉；分鐘超過 60 也照算（例如填 0 小時 90 分）
+    const next = h === null && m === null ? null : Math.round((h ?? 0) * 60 + (m ?? 0));
     if (next !== minutes) onSave(next);
+  };
+
+  const inputClass =
+    'w-12 rounded-md border border-ink-300 bg-white px-1.5 py-0.5 text-[16px] sm:text-xs';
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') commit();
+    if (e.key === 'Escape') setEditing(false);
   };
 
   return (
     <div className="flex items-center gap-2 pl-5 text-[11px] font-medium text-ink-500">
       <span className="h-5 w-0.5 bg-ink-200" />
       {editing ? (
-        <span className="inline-flex items-center gap-1">
+        <span
+          className="inline-flex items-center gap-1"
+          // 在小時、分鐘兩格之間切換不算離開；點到外面才儲存
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
+          }}
+        >
           移動
           <input
             type="number"
             inputMode="numeric"
             min={0}
             autoFocus
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commit();
-              if (e.key === 'Escape') setEditing(false);
-            }}
+            value={hoursDraft}
+            onChange={(e) => setHoursDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-label="移動時間（小時）"
+            className={inputClass}
+          />
+          小時
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={minutesDraft}
+            onChange={(e) => setMinutesDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
             aria-label="移動時間（分鐘）"
-            className="w-16 rounded-md border border-ink-300 bg-white px-1.5 py-0.5 text-[16px] sm:text-xs"
+            className={inputClass}
           />
           分
         </span>
@@ -175,13 +212,20 @@ function TravelTimeLeg({
         <button
           type="button"
           onClick={() => {
-            setDraft(minutes === null ? '' : String(minutes));
+            if (minutes === null) {
+              setHoursDraft('');
+              setMinutesDraft('');
+            } else {
+              const h = Math.floor(minutes / 60);
+              setHoursDraft(h > 0 ? String(h) : '');
+              setMinutesDraft(String(minutes % 60));
+            }
             setEditing(true);
           }}
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-ink-100 hover:text-ink-800"
         >
           <TrainFront className="h-3.5 w-3.5" />
-          {minutes === null ? '＋ 填移動時間' : `移動 ${minutes} 分`}
+          {minutes === null ? '＋ 填移動時間' : `移動 ${formatTravelTime(minutes)}`}
           {minutes !== null && <Edit3 className="h-3 w-3 text-ink-400" />}
         </button>
       )}
