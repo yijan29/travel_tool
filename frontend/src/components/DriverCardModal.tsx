@@ -5,10 +5,33 @@ import { NavLink } from './NavLink';
 
 interface DriverCardModalProps {
   accommodation: AccommodationItem;
+  /** 旅程國家（ISO 兩碼小寫），用來決定「請載我到這裡」要用哪國的話 */
+  countryCode?: string;
   onClose: () => void;
 }
 
-export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps) {
+const ENGLISH_REQUEST = 'Please take me here';
+
+/** 給司機看的「請載我到這裡」，用旅遊國家的語言；英語系國家或沒對到的就只寫英文 */
+const TAXI_REQUEST: Record<string, { text: string; lang: string }> = {
+  kr: { text: '여기로 가 주세요', lang: 'ko' },
+  jp: { text: 'ここへお願いします', lang: 'ja' },
+  th: { text: 'กรุณาไปส่งที่นี่', lang: 'th' },
+  vn: { text: 'Làm ơn đưa tôi đến đây', lang: 'vi' },
+  cn: { text: '请带我去这里', lang: 'zh-CN' },
+  hk: { text: '唔該去呢度', lang: 'zh-HK' },
+  tw: { text: '請載我到這裡', lang: 'zh-TW' },
+  fr: { text: "Emmenez-moi ici, s'il vous plaît", lang: 'fr' },
+  de: { text: 'Bitte bringen Sie mich hierhin', lang: 'de' },
+  es: { text: 'Lléveme aquí, por favor', lang: 'es' },
+  it: { text: 'Mi porti qui, per favore', lang: 'it' },
+  id: { text: 'Tolong antar saya ke sini', lang: 'id' },
+  my: { text: 'Tolong hantar saya ke sini', lang: 'ms' },
+  ph: { text: 'Pakihatid po ako dito', lang: 'fil' },
+};
+
+export function DriverCardModal({ accommodation, countryCode, onClose }: DriverCardModalProps) {
+  const request = TAXI_REQUEST[countryCode?.toLowerCase() ?? ''];
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -53,13 +76,22 @@ export function DriverCardModal({ accommodation, onClose }: DriverCardModalProps
 
       <div className="my-auto py-8 text-center">
         <p className="mb-3 text-base font-medium text-brand-300">
-          ここへお願いします · Please take me here
+          {request && (
+            <>
+              <span lang={request.lang}>{request.text}</span>
+              {' · '}
+            </>
+          )}
+          <span lang="en">{ENGLISH_REQUEST}</span>
         </p>
         <h2 className="mb-6 text-2xl font-bold text-ink-200 sm:text-3xl">
           {accommodation.hotel_name}
         </h2>
         <div className="rounded-3xl border-2 border-amber-400/70 bg-white px-5 py-8 text-ink-950 shadow-2xl">
-          <p className="break-words text-3xl font-black leading-snug tracking-wide sm:text-5xl">
+          <p
+            lang={request?.lang}
+            className={`break-words ${request?.lang === 'ko' ? 'break-keep' : ''} text-3xl font-black leading-snug tracking-wide sm:text-5xl`}
+          >
             {accommodation.local_address}
           </p>
         </div>

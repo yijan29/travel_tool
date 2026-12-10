@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BedDouble, Check, Copy, Maximize2, Pencil, Plus, Square, Volume2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { BedDouble, Maximize2, Pencil, Plus, Square, Volume2, X } from 'lucide-react';
 import type { AccommodationItem, NoteItem, TripItem } from '../types/travel';
+import { useRememberedTab } from '../hooks/useRememberedTab';
 import { useSpeech } from '../hooks/useSpeech';
 import { DriverCardModal } from './DriverCardModal';
 import { NoteFormModal, PHRASE_CATEGORIES, type NoteDraft } from './NoteFormModal';
@@ -19,7 +20,7 @@ interface PhraseCardsProps {
 const PHRASE_STAMP_COLORS: Record<string, string> = {
   餐廳: 'text-retro-red',
   交通: 'text-brand-600',
-  購物: 'text-violet-700',
+  購物: 'text-yellow-600',
   住宿: 'text-amber-700',
   緊急: 'text-rose-600',
   其他: 'text-ink-500',
@@ -91,11 +92,14 @@ export function PhraseCards({
   onDelete,
   onUploadImage,
 }: PhraseCardsProps) {
-  const [filter, setFilter] = useState<string>('全部');
+  const [savedFilter, setFilter] = useRememberedTab<string>(
+    'phrase_filter',
+    ['全部', ...PHRASE_CATEGORIES],
+    '全部'
+  );
   const [formState, setFormState] = useState<{ editing: NoteItem | null } | null>(null);
   const [bigPhrase, setBigPhrase] = useState<NoteItem | null>(null);
   const [driverCard, setDriverCard] = useState<AccommodationItem | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const speechLang = SPEECH_LANG[activeTrip.country_code?.toLowerCase() ?? ''];
   // 韓文要在空格處換行，不要把一個詞拆兩半（日文、中文沒空格，維持逐字換行）
@@ -113,30 +117,14 @@ export function PhraseCards({
     return PHRASE_CATEGORIES.filter((c) => used.has(c));
   }, [sorted]);
 
-  useEffect(() => {
-    if (filter !== '全部' && filter !== '住宿地址' && !categories.includes(filter as never)) {
-      setFilter('全部');
-    }
-  }, [categories, filter]);
+  // 記住的分類目前沒有句子（例如句子還沒載入或被刪光）就先顯示全部，但不覆蓋記住的值
+  const filter = categories.includes(savedFilter as never) ? savedFilter : '全部';
 
   const stays = accommodations.filter((a) => a.local_address);
-  const showStays = stays.length > 0 && (filter === '全部' || filter === '住宿地址');
+  // 住宿卡片只在「全部」裡出現
+  const showStays = stays.length > 0 && filter === '全部';
   const visible =
-    filter === '全部'
-      ? sorted
-      : filter === '住宿地址'
-        ? []
-        : sorted.filter((p) => (p.category || '其他') === filter);
-
-  const handleCopy = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1800);
-    } catch {
-      // ignore
-    }
-  };
+    filter === '全部' ? sorted : sorted.filter((p) => (p.category || '其他') === filter);
 
   const handleSave = async (draft: NoteDraft) => {
     if (formState?.editing) {
@@ -146,13 +134,12 @@ export function PhraseCards({
     }
   };
 
-  const filters = [...(stays.length > 0 ? ['住宿地址'] : []), ...categories];
 
   return (
     <div className="space-y-3">
-      {filters.length > 1 && (
+      {categories.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {['全部', ...filters].map((c) => (
+          {['全部', ...categories].map((c) => (
             <button
               key={c}
               type="button"
@@ -181,23 +168,36 @@ export function PhraseCards({
                 <BedDouble className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{acc.hotel_name}</span>
               </p>
-              <button
-                type="button"
-                onClick={() => void handleCopy(acc.id, acc.local_address)}
-                className="-mr-1 -mt-1 inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-100"
-              >
-                {copiedId === acc.id ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {copiedId === acc.id ? '已複製' : '複製'}
-              </button>
+              <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-1.5">
+                {/* 和句子卡一樣在右上角蓋分類郵戳 */}
+                <span className={`retro-stamp text-[11px] ${PHRASE_STAMP_COLORS['住宿']}`}>住宿</span>
+              </div>
             </div>
             <p lang={speechLang} className={`mt-1 text-lg font-black leading-snug text-ink-950 ${wordBreak}`}>
               {acc.local_address}
             </p>
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex items-center justify-end gap-1.5">
+              {canSpeak && (
+                <button
+                  type="button"
+                  onClick={() => speech.toggle(`stay-${acc.id}`, acc.local_address, speechLang)}
+                  className="relative rounded-full border-2 border-ink-900 p-1.5 text-ink-900 hover:bg-amber-100"
+                  aria-label={
+                    speech.speakingKey === `stay-${acc.id}`
+                      ? `停止朗讀地址：${acc.hotel_name}`
+                      : `唸出地址：${acc.hotel_name}`
+                  }
+                >
+                  {speech.speakingKey === `stay-${acc.id}` ? (
+                    <>
+                      <Square className="h-4 w-4 fill-current" />
+                      <ProgressRing progress={speech.progress} />
+                    </>
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setDriverCard(acc)}
@@ -354,7 +354,11 @@ export function PhraseCards({
       )}
 
       {driverCard && (
-        <DriverCardModal accommodation={driverCard} onClose={() => setDriverCard(null)} />
+        <DriverCardModal
+          accommodation={driverCard}
+          countryCode={activeTrip.country_code}
+          onClose={() => setDriverCard(null)}
+        />
       )}
 
       {formState && (

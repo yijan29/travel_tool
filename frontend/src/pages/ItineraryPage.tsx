@@ -50,6 +50,7 @@ import type {
   TripItem,
 } from '../types/travel';
 import { AccommodationsPage } from './AccommodationsPage';
+import { useRememberedTab } from '../hooks/useRememberedTab';
 import {
   type DirectionsOptions,
   resolveReadablePlaceName,
@@ -239,7 +240,11 @@ export function ItineraryPage({
     setStayMode(asStay);
     setModalOpen(true);
   };
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'stays'>('day');
+  const [viewMode, setViewMode] = useRememberedTab<'day' | 'week' | 'stays'>(
+    'itinerary_view',
+    ['day', 'week', 'stays'],
+    'day'
+  );
 
   const destTimeZone = activeTrip.timezone || 'Asia/Seoul';
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
@@ -448,6 +453,7 @@ export function ItineraryPage({
           onUpdate={onUpdateStay}
           onDelete={onDeleteStay}
           onUploadImage={onUploadStayImage}
+          countryCode={activeTrip.country_code}
         />
       ) : viewMode === 'week' ? (
         <div className="space-y-3">

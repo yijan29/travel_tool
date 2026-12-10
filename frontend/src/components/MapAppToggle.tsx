@@ -17,19 +17,19 @@ export function MapAppToggle({
   const [app, setApp] = useMapApp();
 
   if (floating) {
-    // 直立膠囊開關：上 Google、下 Naver，選到的那格有色塊滑過去（像 on/off 開關）
+    // 圓角方形開關（和 ＋ 一樣 56×56）：上 Google、下 Naver，選到的那格有色塊滑過去
     const isNaver = app === 'naver';
     return (
       <div
         role="radiogroup"
         aria-label="導航使用的地圖"
         title="導航按鈕要開哪個地圖 App"
-        className={`relative flex w-14 flex-col rounded-full border border-ink-200 bg-white/95 p-1 shadow-md shadow-ink-950/20 backdrop-blur ${className}`}
+        className={`relative flex h-14 w-14 flex-col rounded-2xl border border-ink-200 bg-white/95 p-1 shadow-md shadow-ink-950/20 backdrop-blur ${className}`}
       >
         {/* 滑動色塊：Google 橘、Naver 綠 */}
         <span
           aria-hidden
-          className={`absolute inset-x-1 top-1 h-[calc(50%-0.25rem)] rounded-full shadow-sm transition-all duration-300 ease-out ${
+          className={`absolute inset-x-1 top-1 h-[calc(50%-0.25rem)] rounded-xl shadow-sm transition-all duration-300 ease-out ${
             isNaver ? 'translate-y-full bg-[#03C75A]' : 'translate-y-0 bg-orange-500'
           }`}
         />
@@ -42,7 +42,7 @@ export function MapAppToggle({
               role="radio"
               aria-checked={on}
               onClick={() => setApp(key)}
-              className={`relative z-10 rounded-full py-1 text-[10px] font-bold leading-tight transition-colors duration-300 ${
+              className={`relative z-10 flex-1 rounded-xl text-[10px] font-bold leading-tight transition-colors duration-300 ${
                 on ? 'text-white' : 'text-ink-500 hover:text-ink-800'
               }`}
             >

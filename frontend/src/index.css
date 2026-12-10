@@ -133,3 +133,22 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/*
+ * iOS Safari 的日期／時間欄位有自己的最小寬度，放進兩三欄的格子會撐出去蓋到隔壁欄。
+ * 拿掉原生外觀、允許縮到格子寬，日期選擇器照樣會跳出來。
+ */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  min-height: 1.25em;
+  text-align: left;
+}

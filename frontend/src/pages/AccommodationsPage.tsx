@@ -25,6 +25,8 @@ interface AccommodationsPageProps {
   onDelete: (id: string) => Promise<void>;
   /** 壓縮並上傳一張圖片，回傳可顯示的網址 */
   onUploadImage: (file: File) => Promise<string>;
+  /** 旅程國家（ISO 兩碼），司機大字卡用當地語言 */
+  countryCode?: string;
 }
 
 export function AccommodationsPage({
@@ -33,6 +35,7 @@ export function AccommodationsPage({
   onUpdate,
   onDelete,
   onUploadImage,
+  countryCode,
 }: AccommodationsPageProps) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -397,6 +400,7 @@ export function AccommodationsPage({
       {driverCardItem && (
         <DriverCardModal
           accommodation={driverCardItem}
+          countryCode={countryCode}
           onClose={() => setDriverCardItem(null)}
         />
       )}
