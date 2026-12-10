@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
+  useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
   arrayMove,
@@ -43,6 +49,36 @@ const CHECKLIST_CATEGORIES: ChecklistCategory[] = [
 const NEW_CATEGORY_OPTION = '__new_category__';
 
 const isBuiltinCategory = (c: string) => (CHECKLIST_CATEGORIES as string[]).includes(c);
+
+/** 分類區塊的放置區 id（拖到空分類或分類標題上也能放） */
+const SECTION_PREFIX = 'cat:';
+const sectionId = (category: string) => `${SECTION_PREFIX}${category}`;
+const isSectionId = (id: UniqueIdentifier) => String(id).startsWith(SECTION_PREFIX);
+
+/** 手指底下有物品就對物品，沒有就對分類區塊；鍵盤拖曳時改用最近的 */
+const packingCollision: CollisionDetection = (args) => {
+  const within = pointerWithin(args);
+  if (within.length > 0) {
+    const items = within.filter((c) => !isSectionId(c.id));
+    return items.length > 0 ? items : within;
+  }
+  return closestCenter(args);
+};
+
+/** 一個分類的區塊；整塊都能當放置區，拖進來時框線變色 */
+function CategorySection({ category, children }: { category: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: sectionId(category) });
+  return (
+    <section
+      ref={setNodeRef}
+      className={`overflow-hidden rounded-2xl border bg-white shadow-xs transition-colors ${
+        isOver ? 'border-brand-600 ring-2 ring-brand-200' : 'border-ink-200'
+      }`}
+    >
+      {children}
+    </section>
+  );
+}
 
 /** P 的清單＝P 自己列的＋大家都要帶的（owner 空白）；沒有旅伴時就是整份清單 */
 function itemsFor(checklist: ChecklistItem[], name: string, hasMembers: boolean): ChecklistItem[] {
@@ -143,18 +179,82 @@ export function PackingPage({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  /** 同一個分類裡拖曳；整組重新編號，只送有變的 */
-  const handleDragEnd = (list: ChecklistItem[]) => (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const from = list.findIndex((c) => c.id === active.id);
-    const to = list.findIndex((c) => c.id === over.id);
-    if (from === -1 || to === -1) return;
-    const changed = arrayMove(list, from, to)
-      .map((c, i): ChecklistItem | null => (c.sort_order === i ? null : { ...c, sort_order: i }))
+  // 拖曳中的暫時排列（分類 → 物品 id）：跨分類拖時，物品會先移到手指所在的分類
+  const [dragGroups, setDragGroups] = useState<Record<string, string[]> | null>(null);
+  const itemById = useMemo(() => new Map(checklist.map((c) => [c.id, c])), [checklist]);
+
+  const findGroup = (groups: Record<string, string[]>, id: UniqueIdentifier): string | undefined => {
+    if (isSectionId(id)) {
+      const category = String(id).slice(SECTION_PREFIX.length);
+      return category in groups ? category : undefined;
+    }
+    return Object.keys(groups).find((category) => groups[category].includes(String(id)));
+  };
+
+  const handleDragStart = ({ active }: DragStartEvent) => {
+    const dragged = itemById.get(String(active.id));
+    // 大家都要帶的東西不能放進自己的分類（自己的分類只放自己的東西），拖的時候不列出來
+    const sharedDrag = Boolean(dragged && hasMembers && !dragged.owner);
+    const groups: Record<string, string[]> = {};
+    allCategories.forEach((category) => {
+      if (sharedDrag && !isBuiltinCategory(category)) return;
+      groups[category] =
+        groupedChecklist.find((g) => g.category === category)?.items.map((c) => c.id) ?? [];
+    });
+    setDragGroups(groups);
+  };
+
+  /** 拖到別的分類上：先把它搬過去，畫面上即時看到放進去的位置 */
+  const handleDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    setDragGroups((groups) => {
+      if (!groups) return groups;
+      const from = findGroup(groups, active.id);
+      const to = findGroup(groups, over.id);
+      if (!from || !to || from === to) return groups;
+      const source = groups[from].filter((id) => id !== String(active.id));
+      const target = [...groups[to]];
+      const overIndex = isSectionId(over.id) ? target.length : target.indexOf(String(over.id));
+      target.splice(overIndex < 0 ? target.length : overIndex, 0, String(active.id));
+      return { ...groups, [from]: source, [to]: target };
+    });
+  };
+
+  const cancelDrag = () => setDragGroups(null);
+
+  /** 放下：同分類就調順序；換了分類就改分類。整個分類重新編號，只送有變的 */
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    const groups = dragGroups;
+    setDragGroups(null);
+    if (!groups || !over) return;
+    const category = findGroup(groups, active.id);
+    if (!category) return;
+    let ids = groups[category];
+    if (!isSectionId(over.id) && findGroup(groups, over.id) === category) {
+      const from = ids.indexOf(String(active.id));
+      const to = ids.indexOf(String(over.id));
+      if (from !== -1 && to !== -1 && from !== to) ids = arrayMove(ids, from, to);
+    }
+    const changed = ids
+      .map((id, index): ChecklistItem | null => {
+        const item = itemById.get(id);
+        if (!item) return null;
+        const sameCategory = (item.category || '其他') === category;
+        if (item.sort_order === index && sameCategory) return null;
+        return { ...item, category, sort_order: index };
+      })
       .filter((c): c is ChecklistItem => c !== null);
     void onReorderChecklist(changed);
   };
+
+  // 畫面上的分類：拖曳中照暫時排列（連空分類也列出來當放置區）
+  const displayGroups = dragGroups
+    ? Object.entries(dragGroups).map(([category, ids]) => ({
+        category,
+        items: ids.map((id) => itemById.get(id)).filter((c): c is ChecklistItem => Boolean(c)),
+      }))
+    : groupedChecklist;
+  const canDrag = visibleItems.length > 1;
 
   // 送出中鎖住 ＋，避免連按新增好幾筆
   const [adding, setAdding] = useState(false);
@@ -297,23 +397,26 @@ export function PackingPage({
             )}
           </form>
 
-          {/* Grouped items */}
+          {/* Grouped items：同一個拖曳範圍，物品可以拖到別的分類 */}
+          <DndContext
+            sensors={dragSensors}
+            collisionDetection={packingCollision}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+            onDragCancel={cancelDrag}
+          >
           <div className="space-y-3">
-            {groupedChecklist.map(({ category, items }) => (
-              <section
-                key={category}
-                className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xs"
-              >
+            {displayGroups.map(({ category, items }) => (
+              <CategorySection key={category} category={category}>
                 <div className="border-b border-ink-100 bg-ink-50 px-4 py-2 text-xs font-bold text-ink-600">
                   {category}（{items.filter(isItemDone).length}/{items.length}）
                 </div>
-                <DndContext
-                  sensors={dragSensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd(items)}
-                >
                 <SortableContext items={items.map((c) => c.id)} strategy={verticalListSortingStrategy}>
                 <ul className="divide-y divide-ink-100">
+                  {items.length === 0 && (
+                    <li className="px-4 py-3 text-center text-[11px] text-ink-400">拖到這裡放進「{category}」</li>
+                  )}
                   {items.map((item) => {
                     const done = isItemDone(item);
                     const shared = hasMembers && !item.owner;
@@ -360,13 +463,13 @@ export function PackingPage({
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
-                        {items.length > 1 && (
+                        {canDrag && (
                           <button
                             type="button"
                             ref={handle.setActivatorNodeRef}
                             {...handle.attributes}
                             {...handle.listeners}
-                            title="按住拖曳調整順序"
+                            title="按住拖曳調整順序，也可以拖到別的分類"
                             aria-label={`拖曳調整「${item.item_name}」的順序`}
                             className="-mr-1 shrink-0 cursor-grab touch-none rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-600 active:cursor-grabbing"
                           >
@@ -380,10 +483,10 @@ export function PackingPage({
                   })}
                 </ul>
                 </SortableContext>
-                </DndContext>
-              </section>
+              </CategorySection>
             ))}
           </div>
+          </DndContext>
         </div>
     </div>
   );
