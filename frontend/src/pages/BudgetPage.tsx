@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CreditCard,
@@ -21,6 +21,7 @@ import type {
 import { computeSettlement, joinNames, parseNames } from '../utils/split';
 import { getDayNumForDate, getTripDayCount } from '../utils/tripDays';
 import { useRememberedTab } from '../hooks/useRememberedTab';
+import { StickyDayBar } from '../components/StickyDayBar';
 import { CollapsibleFab } from '../components/CollapsibleFab';
 
 interface BudgetPageProps {
@@ -139,6 +140,9 @@ export function BudgetPage({
       // ignore
     }
   };
+  // Day 篩選列與下方內容：往下捲時決定何時顯示固定的 Day 列、換天後捲回哪裡
+  const dayPillsRef = useRef<HTMLDivElement>(null);
+  const dayContentRef = useRef<HTMLElement>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
 
@@ -625,8 +629,18 @@ export function BudgetPage({
       </section>
       )}
 
-      {/* Day filter pills */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+      {/* Day filter pills（往下捲時換成固定在頂端的精簡 Day 列） */}
+      <StickyDayBar<'all' | number>
+        options={[
+          { value: 'all', label: '全部天數' },
+          ...dayOptions.map((d) => ({ value: d, label: `Day ${d}` })),
+        ]}
+        selected={filterDay}
+        onSelect={setFilterDay}
+        anchorRef={dayPillsRef}
+        scrollTargetRef={dayContentRef}
+      />
+      <div ref={dayPillsRef} className="flex gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setFilterDay('all')}
@@ -655,7 +669,7 @@ export function BudgetPage({
       </div>
 
       {/* Category breakdown bar chart */}
-      <section className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
+      <section ref={dayContentRef} className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-500">
           各類別支出佔比
         </h3>

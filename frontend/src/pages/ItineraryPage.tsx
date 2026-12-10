@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -52,6 +52,7 @@ import type {
 import { AccommodationsPage } from './AccommodationsPage';
 import { useRememberedTab } from '../hooks/useRememberedTab';
 import { formatDuration } from '../utils/duration';
+import { StickyDayBar } from '../components/StickyDayBar';
 import {
   type DirectionsOptions,
   resolveReadablePlaceName,
@@ -277,6 +278,9 @@ export function ItineraryPage({
     setStayMode(asStay);
     setModalOpen(true);
   };
+  // 單日時間軸的 Day 票根列與摘要列：往下捲時用來決定何時顯示固定的 Day 列、換天後捲回哪裡
+  const dayPillsRef = useRef<HTMLDivElement>(null);
+  const daySummaryRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useRememberedTab<'day' | 'week' | 'stays'>(
     'itinerary_view',
     ['day', 'week', 'stays'],
@@ -559,8 +563,15 @@ export function ItineraryPage({
         </div>
       ) : (
         <>
-          {/* Day selector pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {/* Day selector pills（往下捲時換成固定在頂端的精簡 Day 列） */}
+          <StickyDayBar
+            options={dayList.map((day) => ({ value: day, label: `Day ${day}` }))}
+            selected={selectedDay}
+            onSelect={onSelectDay}
+            anchorRef={dayPillsRef}
+            scrollTargetRef={daySummaryRef}
+          />
+          <div ref={dayPillsRef} className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {dayList.map((day) => {
               const isSelected = day === selectedDay;
               const dateLabel = dateByDay.get(day)?.slice(5);
@@ -592,7 +603,7 @@ export function ItineraryPage({
           </div>
 
           {/* Day summary bar */}
-          <div className="flex items-center justify-between rounded-2xl border border-ink-900 bg-brand-900 px-4 py-3 text-white shadow-sm">
+          <div ref={daySummaryRef} className="flex items-center justify-between rounded-2xl border border-ink-900 bg-brand-900 px-4 py-3 text-white shadow-sm">
             <div>
               <p className="text-xs text-brand-200">
                 Day {selectedDay} · {dateByDay.get(selectedDay) || '待排定日期'}

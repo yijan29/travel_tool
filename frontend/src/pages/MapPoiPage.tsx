@@ -32,6 +32,7 @@ import {
 import { buildDateByDay, buildDayList } from '../utils/tripDays';
 import { sortDayItems } from '../utils/itineraryOrder';
 import { useRememberedTab } from '../hooks/useRememberedTab';
+import { StickyDayBar } from '../components/StickyDayBar';
 import {
   centerOf,
   fetchPredictionPlace,
@@ -389,6 +390,9 @@ export function MapPoiPage({
   const [insertPosition, setInsertPosition] = useState(0);
   const mapBlockRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
+  // Day 列與圖層列：往下捲時決定何時顯示固定的 Day 列、換天後捲回哪裡
+  const dayPillsRef = useRef<HTMLDivElement>(null);
+  const layerRowRef = useRef<HTMLDivElement>(null);
   const [locatingCount, setLocatingCount] = useState(0);
   // 加入行程時只看當天路線，景點池先收起來
   const previewing = addingPlace !== null;
@@ -615,8 +619,19 @@ export function MapPoiPage({
         </CollapsibleFab>
       </div>
 
-      {/* Day switcher */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Day switcher（往下捲時換成固定在頂端的精簡 Day 列） */}
+      <StickyDayBar
+        options={dayList.map((day) => ({ value: day, label: `Day ${day}` }))}
+        selected={selectedDay}
+        onSelect={(day) => {
+          onSelectDay(day);
+          setSelectedPin(null);
+        }}
+        enabled={!previewing}
+        anchorRef={dayPillsRef}
+        scrollTargetRef={layerRowRef}
+      />
+      <div ref={dayPillsRef} className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {dayList.map((day) => (
             <button
@@ -639,7 +654,7 @@ export function MapPoiPage({
       </div>
 
       {/* 地圖顯示圖層：當天行程／景點池／全部 */}
-      <div className="flex items-center justify-between gap-2">
+      <div ref={layerRowRef} className="flex items-center justify-between gap-2">
         <div
           role="radiogroup"
           aria-label="地圖顯示內容"
