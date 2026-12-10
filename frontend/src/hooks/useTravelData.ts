@@ -122,6 +122,10 @@ export function useTravelData() {
   });
 
   const [authError, setAuthError] = useState<string | null>(null);
+  // 上次解鎖失敗的原因：auth＝通行碼／分享金鑰不對，network＝連不上
+  const [authErrorKind, setAuthErrorKind] = useState<'auth' | 'network' | null>(null);
+  // 從分享連結開啟但失敗時，使用者選擇改輸入通行碼
+  const [shareLinkDismissed, setShareLinkDismissed] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(() => Boolean(pendingShareLink));
   const shareCredential = useMemo(() => parseShareToken(passcode), [passcode]);
   const isSharedSession = shareCredential !== null;
@@ -299,6 +303,7 @@ export function useTravelData() {
 
       setIsUnlocking(true);
       setAuthError(null);
+      setAuthErrorKind(null);
       try {
         const remote = await fetchBootstrapFromGas(trimmed);
         savePasscode(trimmed);
@@ -325,8 +330,10 @@ export function useTravelData() {
       } catch (err) {
         if (err instanceof GasAuthError) {
           setAuthError(err.message);
+          setAuthErrorKind('auth');
         } else {
           setAuthError('無法連線至 GAS 伺服器，請檢查網路或確認 GAS 已部署最新版 Code.gs');
+          setAuthErrorKind('network');
         }
         return false;
       } finally {
@@ -424,6 +431,19 @@ export function useTravelData() {
     shareUnlockStartedRef.current = true;
     void unlockWithPasscode(buildShareToken(pendingShareLink));
   }, [pendingShareLink, unlockWithPasscode]);
+
+  /** 分享連結還在開啟中或開啟失敗：畫面顯示「開啟分享的旅程」，不要跳出輸入通行碼 */
+  const openingShareLink =
+    Boolean(pendingShareLink) && authState === 'locked' && !shareLinkDismissed;
+  const shareLinkError: 'auth' | 'network' | null = openingShareLink ? authErrorKind : null;
+  const retryShareLink = useCallback(() => {
+    if (pendingShareLink) void unlockWithPasscode(buildShareToken(pendingShareLink));
+  }, [pendingShareLink, unlockWithPasscode]);
+  const dismissShareLink = useCallback(() => {
+    setAuthError(null);
+    setAuthErrorKind(null);
+    setShareLinkDismissed(true);
+  }, []);
 
   // 多人共用旅程：回到 App 時與開著時每分鐘抓一次最新資料，才看得到別人的變更
   useEffect(() => {
@@ -1028,6 +1048,10 @@ export function useTravelData() {
     passcode,
     authError,
     isUnlocking,
+    openingShareLink,
+    shareLinkError,
+    retryShareLink,
+    dismissShareLink,
     syncMode,
     isSyncing,
     pendingCount: pendingQueue.length,

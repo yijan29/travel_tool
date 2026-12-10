@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { LockScreen } from './components/LockScreen';
+import { ShareOpeningScreen } from './components/ShareOpeningScreen';
 import { PostcardHero } from './components/PostcardHero';
 import { ShareTripModal } from './components/ShareTripModal';
 import {
@@ -59,6 +60,10 @@ export function App() {
     authState,
     authError,
     isUnlocking,
+    openingShareLink,
+    shareLinkError,
+    retryShareLink,
+    dismissShareLink,
     syncMode,
     isSyncing,
     pendingCount,
@@ -118,6 +123,18 @@ export function App() {
       // ignore
     }
   };
+
+  // 從分享連結進來：顯示「正在開啟旅程」，不要先跳出輸入通行碼
+  if (authState === 'locked' && openingShareLink) {
+    return (
+      <ShareOpeningScreen
+        error={shareLinkError}
+        isOpening={isUnlocking}
+        onRetry={retryShareLink}
+        onUsePasscode={dismissShareLink}
+      />
+    );
+  }
 
   if (authState === 'locked') {
     return (
