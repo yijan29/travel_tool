@@ -147,6 +147,8 @@ export function NotebookPage({
     'entry'
   );
   const [owner, setOwner] = useTripOwner(activeTrip.id);
+  // 打包清單的人分開記：備忘錄、購物清單切到「大家共用」或別人時，打包清單停在原本的人
+  const [packingOwner, setPackingOwner] = useTripOwner(activeTrip.id, 'packing');
 
   // 下拉選單：大家共用＋旅伴名單；已被移出名單但還有備忘錄的人也列出來，才看得到舊資料
   const members = useMemo(() => parseNames(activeTrip.members), [activeTrip.members]);
@@ -163,7 +165,11 @@ export function NotebookPage({
 
   // 打包清單沒有「大家共用」這個人：只列旅伴
   const onPacking = subTab === 'packing';
-  const pickerValue = onPacking ? (members.includes(owner) ? owner : (members[0] ?? '')) : currentOwner;
+  const pickerValue = onPacking
+    ? members.includes(packingOwner)
+      ? packingOwner
+      : (members[0] ?? '')
+    : currentOwner;
   const pickerOptions = onPacking
     ? members.length > 0
       ? members.map((name) => ({ value: name, label: name }))
@@ -435,14 +441,14 @@ export function NotebookPage({
 
   return (
     <div className="space-y-4">
-      {/* 「我是」：備忘錄、購物清單、打包清單共用同一個選人 */}
+      {/* 「我是」：備忘錄和購物清單一起切；打包清單另外記 */}
       <div className="space-y-2 rounded-2xl border bg-white px-4 py-2.5 shadow-xs">
         <label className="flex items-center gap-2">
           <UserRound className="h-4 w-4 shrink-0 text-ink-700" />
           <span className="shrink-0 text-xs font-bold text-ink-700">我是</span>
           <select
             value={pickerValue}
-            onChange={(e) => setOwner(e.target.value)}
+            onChange={(e) => (onPacking ? setPackingOwner : setOwner)(e.target.value)}
             className="min-w-0 flex-1 rounded-xl border border-ink-200 bg-ink-50 px-3 py-1.5 text-sm font-bold text-ink-900 focus:border-brand-600 focus:outline-none"
           >
             {pickerOptions.map(({ value, label }) => (

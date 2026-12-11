@@ -18,6 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertTriangle,
+  ArrowUp,
   BedDouble,
   CalendarPlus,
   CheckCircle2,
@@ -906,6 +907,18 @@ export function ItineraryPage({
           )}
         </>
       )}
+
+      {/* 滑到最底下時，一鍵回到最上面（天數、檢視切換都在上面） */}
+      <div className="flex justify-center pt-2">
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white/70 px-4 py-2 text-xs font-bold text-ink-600 shadow-xs hover:bg-white hover:text-ink-900"
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+          拉到最上面
+        </button>
+      </div>
 
       {modalOpen && (
         <ItineraryModal

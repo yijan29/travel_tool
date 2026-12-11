@@ -112,7 +112,7 @@ export function PackingPage({
   const [newNote, setNewNote] = useState('');
 
   // 看誰的清單：這支手機選的「我是誰」，在備忘錄頁上方的「我是」選單切換，和備忘錄、個人記帳共用
-  const [me] = useTripOwner(activeTrip.id);
+  const [me] = useTripOwner(activeTrip.id, 'packing');
   const person = members.includes(me) ? me : (members[0] ?? '');
 
   const visibleItems = itemsFor(checklist, person, hasMembers);
