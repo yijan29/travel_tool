@@ -280,6 +280,19 @@ export function BudgetPage({
     return bookExpenses.filter((e) => e.day_num === filterDay);
   }, [bookExpenses, filterDay]);
 
+  // 消費明細：看全部天數時，同一天的帳放在一起（Day 1 在上），每天附小計；同一天裡維持原本順序
+  const expenseGroups = useMemo(() => {
+    const byDay = new Map<number, typeof filteredExpenses>();
+    filteredExpenses.forEach((e) => byDay.set(e.day_num, [...(byDay.get(e.day_num) ?? []), e]));
+    return Array.from(byDay.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([day, items]) => ({
+        day,
+        items,
+        totalTwd: items.reduce((sum, e) => sum + Math.round(e.amount_local * e.exchange_rate), 0),
+      }));
+  }, [filteredExpenses]);
+
   // 我在分帳裡要分攤的部分（同樣套用天數篩選）
   const myShareTwd = useMemo(() => {
     if (!currentMe) return 0;
@@ -705,7 +718,24 @@ export function BudgetPage({
               : '還沒有分帳紀錄，點右下角的 ＋ 記下大家一起出的錢。'}
           </div>
         ) : (
-          filteredExpenses.map((exp) => {
+          expenseGroups.map(({ day, items, totalTwd: dayTotal }) => (
+          <div key={day} className="space-y-2">
+            {filterDay === 'all' && (
+              <div className="flex items-baseline justify-between px-1 pt-1">
+                <p className="text-xs font-black text-ink-800">
+                  Day {day}
+                  {dateOfDay(activeTrip.start_date, day) && (
+                    <span className="ml-1.5 font-mono text-[11px] font-bold text-ink-500">
+                      {dateOfDay(activeTrip.start_date, day).slice(5)}
+                    </span>
+                  )}
+                </p>
+                <p className="font-mono text-[11px] font-bold text-ink-500">
+                  {items.length} 筆 · {formatTwd(dayTotal)}
+                </p>
+              </div>
+            )}
+            {items.map((exp) => {
             const twd = Math.round(exp.amount_local * exp.exchange_rate);
             return (
               <div
@@ -769,7 +799,9 @@ export function BudgetPage({
                 </div>
               </div>
             );
-          })
+          })}
+          </div>
+          ))
         )}
       </section>
 

@@ -263,6 +263,30 @@ export function PackingPage({
     : groupedChecklist;
   const canDrag = visibleItems.length > 1;
 
+  // 分類標題的 ＋：直接在那個分類裡加；加完留著輸入框，可以連續加好幾樣
+  const [inlineAdd, setInlineAdd] = useState<{ category: string; name: string } | null>(null);
+  const [inlineSaving, setInlineSaving] = useState(false);
+  // 內建分類照上方「只加到我的／大家都要帶」的選擇；自訂分類一律只放自己的
+  const ownerFor = (cat: string) =>
+    hasMembers && (!forEveryone || !isBuiltinCategory(cat)) ? person : '';
+  const handleInlineAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inlineAdd || !inlineAdd.name.trim() || inlineSaving) return;
+    setInlineSaving(true);
+    try {
+      await onCreateChecklist({
+        category: inlineAdd.category,
+        item_name: inlineAdd.name.trim(),
+        is_packed: false,
+        note: '',
+        owner: ownerFor(inlineAdd.category),
+      });
+    } finally {
+      setInlineSaving(false);
+    }
+    setInlineAdd((cur) => (cur ? { ...cur, name: '' } : cur));
+  };
+
   // 送出中鎖住 ＋，避免連按新增好幾筆
   const [adding, setAdding] = useState(false);
   const handleAddChecklist = async (e: React.FormEvent) => {
@@ -416,9 +440,62 @@ export function PackingPage({
           <div className="space-y-3">
             {displayGroups.map(({ category, items }) => (
               <CategorySection key={category} category={category}>
-                <div className="border-b border-ink-100 bg-ink-50 px-4 py-2 text-xs font-bold text-ink-600">
-                  {category}（{items.filter(isItemDone).length}/{items.length}）
+                <div className="flex items-center justify-between gap-2 border-b border-ink-100 bg-ink-50 py-1.5 pl-4 pr-2.5 text-xs font-bold text-ink-600">
+                  <span>
+                    {category}（{items.filter(isItemDone).length}/{items.length}）
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInlineAdd((cur) => (cur?.category === category ? null : { category, name: '' }))
+                    }
+                    className="rounded-lg p-1 text-ink-500 hover:bg-ink-200 hover:text-ink-900"
+                    aria-label={`在「${category}」新增物品`}
+                    aria-expanded={inlineAdd?.category === category}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
+                {inlineAdd?.category === category && (
+                  <form
+                    onSubmit={handleInlineAdd}
+                    className="space-y-1 border-b border-ink-100 px-4 py-2.5"
+                  >
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        value={inlineAdd.name}
+                        onChange={(e) => setInlineAdd({ category, name: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setInlineAdd(null);
+                        }}
+                        placeholder={`加到「${category}」`}
+                        aria-label={`要加到「${category}」的物品`}
+                        className="min-w-0 flex-1 rounded-xl border border-ink-200 px-3 py-2 text-xs focus:border-brand-600 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={inlineSaving || !inlineAdd.name.trim()}
+                        className="shrink-0 rounded-xl bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
+                      >
+                        {inlineSaving ? '儲存中…' : '加入'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInlineAdd(null)}
+                        className="shrink-0 rounded-xl px-2 py-2 text-xs font-bold text-ink-500 hover:bg-ink-100"
+                      >
+                        完成
+                      </button>
+                    </div>
+                    {hasMembers && (
+                      <p className="text-[10px] text-ink-400">
+                        {ownerFor(category) ? `只加到 ${person} 的清單` : '大家都要帶'}
+                      </p>
+                    )}
+                  </form>
+                )}
                 <SortableContext items={items.map((c) => c.id)} strategy={verticalListSortingStrategy}>
                 <ul className="divide-y divide-ink-100">
                   {items.length === 0 && (
