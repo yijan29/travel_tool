@@ -29,6 +29,13 @@ interface AccommodationsPageProps {
   countryCode?: string;
 }
 
+/** 座標欄：空白或不是數字都當成沒填 */
+function parseCoord(text: string): number | null {
+  if (!text.trim()) return null;
+  const n = Number(text.trim());
+  return Number.isFinite(n) ? n : null;
+}
+
 export function AccommodationsPage({
   accommodations,
   onCreate,
@@ -53,6 +60,8 @@ export function AccommodationsPage({
   const [bookingRef, setBookingRef] = useState('');
   const [wifiPassword, setWifiPassword] = useState('');
   const [notes, setNotes] = useState('');
+  const [latStr, setLatStr] = useState('');
+  const [lngStr, setLngStr] = useState('');
 
   const resetForm = () => {
     setEditingItem(null);
@@ -63,6 +72,8 @@ export function AccommodationsPage({
     setBookingRef('');
     setWifiPassword('');
     setNotes('');
+    setLatStr('');
+    setLngStr('');
     setImages([]);
     // 換一張表單時重置圖片欄（清掉上一次的錯誤訊息）
     setFormKey((k) => k + 1);
@@ -82,6 +93,8 @@ export function AccommodationsPage({
     setBookingRef(acc.booking_ref);
     setWifiPassword(acc.wifi_password);
     setNotes(acc.notes);
+    setLatStr(acc.lat !== null ? String(acc.lat) : '');
+    setLngStr(acc.lng !== null ? String(acc.lng) : '');
     setImages(acc.images ?? []);
     setFormKey((k) => k + 1);
     setShowForm(true);
@@ -108,8 +121,8 @@ export function AccommodationsPage({
       check_out_date: checkOut,
       booking_ref: bookingRef.trim(),
       wifi_password: wifiPassword.trim(),
-      lat: editingItem?.lat ?? null,
-      lng: editingItem?.lng ?? null,
+      lat: parseCoord(latStr),
+      lng: parseCoord(lngStr),
       notes: notes.trim(),
       images,
     };
@@ -226,6 +239,31 @@ export function AccommodationsPage({
             placeholder="寄放行李規定 / 電話備註"
             className="w-full rounded-xl border border-ink-200 px-3 py-2 text-xs"
           />
+          <div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={latStr}
+                onChange={(e) => setLatStr(e.target.value)}
+                placeholder="緯度 lat（選填）"
+                aria-label="緯度"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 font-mono text-xs"
+              />
+              <input
+                type="text"
+                inputMode="decimal"
+                value={lngStr}
+                onChange={(e) => setLngStr(e.target.value)}
+                placeholder="經度 lng（選填）"
+                aria-label="經度"
+                className="w-full rounded-xl border border-ink-200 px-3 py-2 font-mono text-xs"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-ink-400">
+              填了地圖就照這個位置標；沒填會用地址去找
+            </p>
+          </div>
 
           <ImagePickerField
             key={formKey}

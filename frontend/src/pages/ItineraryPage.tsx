@@ -43,7 +43,7 @@ import { CollapsibleFab } from '../components/CollapsibleFab';
 import { MapAppToggle } from '../components/MapAppToggle';
 import { NavLink } from '../components/NavLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
-import { ItineraryModal } from '../components/ItineraryModal';
+import { isStayItem, ItineraryModal } from '../components/ItineraryModal';
 import type {
   AccommodationItem,
   ItineraryItem,
@@ -348,6 +348,21 @@ export function ItineraryPage({
   const completedCount = dayItems.filter((it) => it.status === 'done').length;
 
   const selectedDayDate = dateByDay.get(selectedDay) ?? '';
+
+  /** 住宿行程沒寫備註時，用住宿清單的飯店名稱（先比地址，再看日期） */
+  const stayHotelName = (item: ItineraryItem): string => {
+    if (!isStayItem(item)) return '';
+    const address = item.address?.trim();
+    const byAddress = address
+      ? accommodations.find((a) => a.local_address.trim() === address)
+      : undefined;
+    const byDate = item.date
+      ? accommodations.find(
+          (a) => a.check_in_date && a.check_in_date <= item.date && (!a.check_out_date || item.date < a.check_out_date)
+        )
+      : undefined;
+    return (byAddress ?? (address ? undefined : byDate))?.hotel_name ?? '';
+  };
   const dayHotel = useMemo(() => {
     if (!selectedDayDate) return accommodations[0] ?? null;
     return (
@@ -805,9 +820,9 @@ export function ItineraryPage({
                             </div>
                           )}
 
-                          {item.note && (
+                          {(item.note || stayHotelName(item)) && (
                             <p className="text-xs leading-relaxed text-ink-600">
-                              📝 {item.note}
+                              📝 {item.note || stayHotelName(item)}
                             </p>
                           )}
 

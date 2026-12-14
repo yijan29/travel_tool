@@ -101,19 +101,23 @@ function locateTarget(
   stays: AccommodationItem[],
   destination: string
 ): LocateTarget | null {
-  if (item.lat !== null && item.lng !== null) return null;
   const ownAddress = item.address?.trim() ?? '';
+  const hasPoint = item.lat !== null && item.lng !== null;
 
   if (item.category === '住宿') {
     const stay = findStay(item, stays);
     const stayAddress = stay?.local_address.trim() ?? '';
+    // 住宿清單填了座標就以它為準；之前用地址查到的位置也換成它
     if (stay && stay.lat !== null && stay.lng !== null && (!ownAddress || ownAddress === stayAddress)) {
+      if (item.lat === stay.lat && item.lng === stay.lng) return null;
       return { id: item.id, point: { lat: stay.lat, lng: stay.lng } };
     }
+    if (hasPoint) return null;
     const address = ownAddress || stayAddress;
     return address ? { id: item.id, query: address } : null;
   }
 
+  if (hasPoint) return null;
   if (!item.title.trim() && !ownAddress) return null;
   if (item.category === '交通' && !item.title.includes('→') && !ownAddress) return null;
   const query = itineraryQuery(item, destination);
@@ -521,7 +525,9 @@ export function MapPoiPage({
     const changed = located.flatMap(({ id, lat, lng }) => {
       const item = latest.find((it) => it.id === id);
       // 查的期間使用者自己填了座標就不蓋掉
-      if (!item || (item.lat !== null && item.lng !== null)) return [];
+      if (!item || (item.lat === lat && item.lng === lng)) return [];
+      // 已經有座標的只有住宿會再定位（換成住宿清單填的座標）
+      if (item.lat !== null && item.lng !== null && item.category !== '住宿') return [];
       return [{ ...item, lat, lng }];
     });
     if (changed.length > 0) void update(changed);

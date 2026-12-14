@@ -99,6 +99,7 @@ export function ItineraryModal({
     const stay = accommodations.find((a) => a.id === stayId);
     if (!stay) return;
     setAddress(stay.local_address);
+    setNote(stay.hotel_name);
     setLatStr(stay.lat !== null ? String(stay.lat) : '');
     setLngStr(stay.lng !== null ? String(stay.lng) : '');
   };
@@ -219,6 +220,14 @@ export function ItineraryModal({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="例：부산광역시 중구 중앙대로 26"
+                className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
+              />
+              <label className="mb-1 mt-3 block font-medium text-ink-700">飯店名稱（顯示在備註）</label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="例：L7 海雲台飯店"
                 className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 focus:border-brand-600 focus:outline-none"
               />
             </div>
