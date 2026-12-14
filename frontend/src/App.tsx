@@ -387,6 +387,7 @@ export function App() {
               onToggleChecklistMember: toggleChecklistMember,
               onUpdateTrip: updateTrip,
               onDeleteChecklist: deleteChecklistItem,
+              onUpdateChecklist: (item) => updateChecklistBatch([item]),
               onReorderChecklist: updateChecklistBatch,
             }}
           />

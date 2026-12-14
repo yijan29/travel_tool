@@ -31,6 +31,7 @@ import {
   Plus,
   ShoppingBag,
   Square,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import { PlaceLink } from '../components/PlaceLink';
@@ -407,6 +408,23 @@ export function NotebookPage({
               </p>
             )}
             {s.note && <p className="text-[11px] text-ink-500">{s.note}</p>}
+            {noteLinks(s.url).length > 0 && (
+              <ul className="mt-0.5 space-y-0.5">
+                {noteLinks(s.url).map((url) => (
+                  <li key={url}>
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex max-w-full items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{hostOf(url)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <button
             type="button"
@@ -415,6 +433,16 @@ export function NotebookPage({
             aria-label={`編輯 ${s.title}`}
           >
             <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`確定刪除「${s.title}」？`)) void onDelete(s.id);
+            }}
+            className="shrink-0 rounded-lg p-1 text-ink-300 hover:bg-rose-50 hover:text-rose-600"
+            aria-label={`刪除 ${s.title}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
           {canDrag && (
             <button

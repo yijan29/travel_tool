@@ -20,7 +20,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CheckSquare, GripVertical, Plus, Square, Trash2 } from 'lucide-react';
+import { CheckSquare, GripVertical, Pencil, Plus, Square, Trash2 } from 'lucide-react';
 import { SortableItem } from '../components/SortableItem';
 import { useTripOwner } from '../hooks/useTripOwner';
 import type { ChecklistCategory, ChecklistItem, TripItem } from '../types/travel';
@@ -34,6 +34,8 @@ export interface PackingPageProps {
   onToggleChecklistMember: (item: ChecklistItem, name: string) => Promise<void>;
   onUpdateTrip: (trip: TripItem) => Promise<void>;
   onDeleteChecklist: (id: string) => Promise<void>;
+  /** 修改一項的名稱、備註 */
+  onUpdateChecklist: (item: ChecklistItem) => Promise<void>;
   /** 拖曳排序後，一次更新有變動的項目 */
   onReorderChecklist: (changed: ChecklistItem[]) => Promise<void>;
 }
@@ -100,6 +102,7 @@ export function PackingPage({
   onToggleChecklist,
   onToggleChecklistMember,
   onDeleteChecklist,
+  onUpdateChecklist,
   onReorderChecklist,
 }: PackingPageProps) {
   // 旅伴名單和記帳頁共用旅程的 members 欄位
@@ -264,8 +267,9 @@ export function PackingPage({
   const canDrag = visibleItems.length > 1;
 
   // 分類標題的 ＋：直接在那個分類裡加；加完留著輸入框，可以連續加好幾樣
-  const [inlineAdd, setInlineAdd] = useState<{ category: string; name: string } | null>(null);
+  const [inlineAdd, setInlineAdd] = useState<{ category: string; name: string; note: string } | null>(null);
   const [inlineSaving, setInlineSaving] = useState(false);
+  const inlineNameRef = useRef<HTMLInputElement>(null);
   // 內建分類照上方「只加到我的／大家都要帶」的選擇；自訂分類一律只放自己的
   const ownerFor = (cat: string) =>
     hasMembers && (!forEveryone || !isBuiltinCategory(cat)) ? person : '';
@@ -278,13 +282,28 @@ export function PackingPage({
         category: inlineAdd.category,
         item_name: inlineAdd.name.trim(),
         is_packed: false,
-        note: '',
+        note: inlineAdd.note.trim(),
         owner: ownerFor(inlineAdd.category),
       });
     } finally {
       setInlineSaving(false);
     }
-    setInlineAdd((cur) => (cur ? { ...cur, name: '' } : cur));
+    setInlineAdd((cur) => (cur ? { ...cur, name: '', note: '' } : cur));
+    inlineNameRef.current?.focus();
+  };
+
+  // 修改一項：就地換成名稱、備註的輸入框
+  const [editing, setEditing] = useState<{ id: string; name: string; note: string } | null>(null);
+  const saveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const item = itemById.get(editing.id);
+    const name = editing.name.trim();
+    setEditing(null);
+    if (!item || !name) return;
+    const note = editing.note.trim();
+    if (name === item.item_name && note === (item.note ?? '')) return;
+    void onUpdateChecklist({ ...item, item_name: name, note });
   };
 
   // 送出中鎖住 ＋，避免連按新增好幾筆
@@ -447,7 +466,7 @@ export function PackingPage({
                   <button
                     type="button"
                     onClick={() =>
-                      setInlineAdd((cur) => (cur?.category === category ? null : { category, name: '' }))
+                      setInlineAdd((cur) => (cur?.category === category ? null : { category, name: '', note: '' }))
                     }
                     className="rounded-lg p-1 text-ink-500 hover:bg-ink-200 hover:text-ink-900"
                     aria-label={`在「${category}」新增物品`}
@@ -465,8 +484,9 @@ export function PackingPage({
                       <input
                         type="text"
                         autoFocus
+                        ref={inlineNameRef}
                         value={inlineAdd.name}
-                        onChange={(e) => setInlineAdd({ category, name: e.target.value })}
+                        onChange={(e) => setInlineAdd({ ...inlineAdd, name: e.target.value })}
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') setInlineAdd(null);
                         }}
@@ -489,6 +509,17 @@ export function PackingPage({
                         完成
                       </button>
                     </div>
+                    <input
+                      type="text"
+                      value={inlineAdd.note}
+                      onChange={(e) => setInlineAdd({ ...inlineAdd, note: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setInlineAdd(null);
+                      }}
+                      placeholder="備註（選填）"
+                      aria-label={`「${category}」新物品的備註`}
+                      className="w-full rounded-xl border border-ink-100 bg-ink-50 px-3 py-1.5 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
+                    />
                     {hasMembers && (
                       <p className="text-[10px] text-ink-400">
                         {ownerFor(category) ? `只加到 ${person} 的清單` : '大家都要帶'}
@@ -507,6 +538,54 @@ export function PackingPage({
                     const packedNames = shared
                       ? members.filter((m) => parseNames(item.packed_by).includes(m))
                       : [];
+                    if (editing?.id === item.id) {
+                      return (
+                        <SortableItem key={item.id} id={item.id} className="px-4 py-3">
+                          {() => (
+                            <form onSubmit={saveEdit} className="space-y-1.5">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editing.name}
+                                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') setEditing(null);
+                                }}
+                                aria-label="物品名稱"
+                                className="w-full rounded-xl border border-brand-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={editing.note}
+                                onChange={(e) => setEditing({ ...editing, note: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') setEditing(null);
+                                }}
+                                placeholder="備註（選填）"
+                                aria-label="備註"
+                                className="w-full rounded-xl border border-ink-100 bg-ink-50 px-3 py-1.5 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditing(null)}
+                                  className="rounded-xl px-3 py-1.5 text-xs font-bold text-ink-500 hover:bg-ink-100"
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={!editing.name.trim()}
+                                  className="rounded-xl bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
+                                >
+                                  儲存
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </SortableItem>
+                      );
+                    }
                     return (
                       <SortableItem key={item.id} id={item.id} className="flex items-start gap-3 px-4 py-3">
                         {(handle) => (
@@ -539,6 +618,16 @@ export function PackingPage({
                             <p className="mt-0.5 text-xs text-ink-500">{item.note}</p>
                           )}
                         </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditing({ id: item.id, name: item.item_name, note: item.note ?? '' })
+                          }
+                          className="rounded-lg p-1 text-ink-300 hover:bg-ink-100 hover:text-ink-700"
+                          aria-label={`修改 ${item.item_name}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => void onDeleteChecklist(item.id)}

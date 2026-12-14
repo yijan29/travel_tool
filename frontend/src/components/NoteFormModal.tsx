@@ -145,7 +145,7 @@ export function NoteFormModal({
       pronunciation: draft.pronunciation.trim(),
       note: draft.note.trim(),
       place: draft.place.trim(),
-      url: kind === 'entry' ? links.join('\n') : draft.url,
+      url: kind === 'entry' || kind === 'shopping' ? links.join('\n') : draft.url,
       price: Number(priceText) > 0 ? Number(priceText) : 0,
     };
     if (kind === 'phrase' && !next.local_text) return setError('請填當地語言的句子');
@@ -409,6 +409,15 @@ export function NoteFormModal({
                 value={draft.note}
                 onChange={(e) => set('note', e.target.value)}
                 placeholder="備註（選填，例：幫媽媽買兩瓶）"
+                className={inputClass}
+              />
+              <textarea
+                value={linksText}
+                onChange={(e) => setLinksText(e.target.value)}
+                placeholder="連結（選填，一行一個，例：商品頁、開箱文）"
+                aria-label="連結"
+                rows={2}
+                inputMode="url"
                 className={inputClass}
               />
               <ImagePickerField
