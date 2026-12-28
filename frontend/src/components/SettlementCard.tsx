@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronRight, HandCoins, Plus, Users, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, HandCoins, Plus, Users, X } from 'lucide-react';
 import type { ExpenseItem } from '../types/travel';
 import {
   parseSettleRules,
@@ -13,16 +13,49 @@ import {
 import { computeSettlement, type SettleUnit, type Transfer } from '../utils/split';
 
 const formatTwd = (n: number) => `NT$ ${Math.round(n).toLocaleString()}`;
+/** 差額表欄位多，不寫 NT$（標題已註明台幣計），手機上名字才不會被擠成直排 */
+const formatAmount = (n: number) => Math.round(n).toLocaleString();
 const unitLabel = (u: SettleUnit) => u.members.map((m) => m.name).join('・');
 
-function NetAmount({ net, className = '' }: { net: number; className?: string }) {
+/** 差額表的一列；indent 是組裡的個人，字淡一點 */
+function BalanceRow({
+  name,
+  paid,
+  share,
+  net,
+  indent = false,
+}: {
+  name: string;
+  paid: number;
+  share: number;
+  net: number;
+  indent?: boolean;
+}) {
   const n = Math.round(net);
   const color = n > 0 ? 'text-emerald-600' : n < 0 ? 'text-rose-600' : 'text-ink-400';
+  const pad = indent ? 'pb-2' : 'py-2';
   return (
-    <span className={`shrink-0 font-mono font-bold ${color} ${className}`}>
-      {n > 0 ? '+' : n < 0 ? '−' : ''}
-      {formatTwd(Math.abs(n))}
-    </span>
+    <tr>
+      <td
+        className={`${pad} pr-1 ${indent ? 'pl-6 text-ink-500' : 'pl-3 font-semibold text-ink-800'}`}
+      >
+        {name}
+      </td>
+      <td className={`${pad} whitespace-nowrap px-2 text-right font-mono text-ink-600`}>
+        {formatAmount(paid)}
+      </td>
+      <td
+        className={`${pad} whitespace-nowrap px-2 text-right font-mono ${indent ? 'text-ink-600' : 'text-ink-900'}`}
+      >
+        {formatAmount(share)}
+      </td>
+      <td
+        className={`${pad} whitespace-nowrap pl-2 pr-3 text-right font-mono ${indent ? '' : 'font-bold'} ${color}`}
+      >
+        {n > 0 ? '+' : n < 0 ? '−' : ''}
+        {formatAmount(Math.abs(n))}
+      </td>
+    </tr>
   );
 }
 
@@ -323,7 +356,6 @@ export function SettlementCard({ members, expenses, rulesText, onSaveRules }: Se
   const { units, transfers } = settlement;
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [routeEnds, setRouteEnds] = useState<string[] | null>(null);
-  const [openUnit, setOpenUnit] = useState<string | null>(null);
 
   const save = (next: SettleRules) => {
     const text = serializeSettleRules(next);
@@ -460,48 +492,40 @@ export function SettlementCard({ members, expenses, rulesText, onSaveRules }: Se
           <h3 className="text-sm font-bold text-ink-900">每人差額</h3>
           <span className="text-[11px] text-ink-400">全旅程 · 台幣計</span>
         </div>
-        <ul className="divide-y divide-ink-100">
-          {units.map((u) => {
-            const label = unitLabel(u);
-            const open = openUnit === label;
-            return (
-              <li key={label}>
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() => setOpenUnit(open ? null : label)}
-                  className="flex w-full items-center justify-between gap-2 py-2.5 text-left text-xs"
-                >
-                  <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-ink-800">
-                    <span className="min-w-0 break-words">{label}</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}
+        <div className="overflow-hidden rounded-xl border border-ink-100">
+          <table className="w-full text-xs">
+            <thead className="bg-ink-50 text-ink-500">
+              <tr>
+                <th className="px-3 py-2 text-left font-semibold">旅伴</th>
+                <th className="px-2 py-2 text-right font-semibold">已付</th>
+                <th className="px-2 py-2 text-right font-semibold">應分攤</th>
+                <th className="px-3 py-2 text-right font-semibold">差額</th>
+              </tr>
+            </thead>
+            {units.map((u) => {
+              const isGroup = u.members.length > 1;
+              return (
+                <tbody key={unitLabel(u)} className="border-t border-ink-100">
+                  {/* 一起結算的組：先一列合計，下面縮排列出每個人 */}
+                  {isGroup && (
+                    <BalanceRow
+                      name={unitLabel(u)}
+                      paid={u.members.reduce((sum, m) => sum + m.paid, 0)}
+                      share={u.members.reduce((sum, m) => sum + m.share, 0)}
+                      net={u.net}
                     />
-                  </span>
-                  <NetAmount net={u.net} />
-                </button>
-                {open && (
-                  <ul className="mb-2.5 space-y-2 border-l-2 border-ink-200 pl-3 text-[11px] text-ink-500">
-                    {u.members.map((p) => (
-                      <li key={p.name}>
-                        {u.members.length > 1 && (
-                          <p className="flex justify-between gap-2 font-semibold text-ink-700">
-                            {p.name}
-                            <NetAmount net={p.net} />
-                          </p>
-                        )}
-                        <p>
-                          已付 {formatTwd(p.paid)} · 應分攤 {formatTwd(p.share)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-1 text-[11px] text-ink-400">＋ 是要收回的錢，− 是要補給別人的錢。</p>
+                  )}
+                  {u.members.map((m) => (
+                    <BalanceRow key={m.name} {...m} indent={isGroup} />
+                  ))}
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
+        <p className="mt-1.5 text-[11px] text-ink-400">
+          差額 = 已付 − 應分攤；正數代表要收回，負數代表要補給別人。
+        </p>
       </div>
 
       {settlement.unassignedCount > 0 && (
