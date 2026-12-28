@@ -67,6 +67,7 @@ function normalizeTrips(raw: Record<string, unknown>[]): TripItem[] {
     members: String(item.members || ''),
     share_key: String(item.share_key || ''),
     expense_categories: String(item.expense_categories || ''),
+    settle_rules: String(item.settle_rules || ''),
   }));
 }
 

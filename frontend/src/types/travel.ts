@@ -17,6 +17,8 @@ export interface TripItem {
   share_key?: string;
   /** 記帳自訂分類，逗號分隔（內建的食、宿、行…不用存） */
   expense_categories?: string;
+  /** 分帳結算規則（一起結算的組、指定跟誰結算），JSON 字串；空字串＝全部自動 */
+  settle_rules?: string;
 }
 
 export type ItineraryStatus = 'planned' | 'done' | 'skipped';

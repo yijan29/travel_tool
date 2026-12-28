@@ -1,4 +1,5 @@
 import type { ExpenseItem } from '../types/travel';
+import { NO_SETTLE_RULES, type SettleRules } from './settleRules';
 
 /** 名單在試算表裡以逗號字串儲存（例：「小明,小華」），也接受頓號分隔 */
 export function parseNames(raw: string | undefined | null): string[] {
@@ -28,14 +29,29 @@ export interface PersonBalance {
   net: number;
 }
 
+/** 結算單位：一起結算的一組，或自己結算的一個人 */
+export interface SettleUnit {
+  /** 代表收付的人；單人就是本人 */
+  rep: string;
+  members: PersonBalance[];
+  net: number;
+}
+
 export interface Transfer {
+  /** 付款單位的代表 */
   from: string;
+  /** 收款單位的代表 */
   to: string;
   amount: number;
+  /** 這筆是因為誰（單位代表）指定了對象；自動安排的沒有 */
+  routedBy?: string;
+  /** 收款人之後還要轉給這些人；只有單一來源時 amount 才有意義 */
+  forward?: { to: string[]; amount: number | null };
 }
 
 export interface Settlement {
   balances: PersonBalance[];
+  units: SettleUnit[];
   transfers: Transfer[];
   /** 有填付款人與分攤對象、計入分帳的台幣總額 */
   splitTotal: number;
@@ -49,11 +65,13 @@ export function expenseTwd(exp: ExpenseItem): number {
 
 /**
  * 以台幣計算每人墊付、應分攤與淨額，並用「最大債務人付給最大債權人」的貪婪法
- * 產生最少筆數的轉帳清單。旅伴名單以外但出現在記帳裡的名字也會列入。
+ * 產生轉帳清單。旅伴名單以外但出現在記帳裡的名字也會列入。
+ * rules：同一組的人先互相抵掉再當一個單位算；指定了對象的單位，整筆只跟那個對象結算。
  */
 export function computeSettlement(
   expenses: ExpenseItem[],
-  members: string[]
+  members: string[],
+  rules: SettleRules = NO_SETTLE_RULES
 ): Settlement {
   const map = new Map<string, PersonBalance>();
   const get = (name: string) => {
@@ -90,27 +108,49 @@ export function computeSettlement(
     net: p.paid - p.share,
   }));
 
-  // 以「分」為單位運算避免浮點誤差，最後換回元
-  const debtors = balances
-    .filter((p) => Math.round(p.net) < 0)
-    .map((p) => ({ name: p.name, cents: Math.round(-p.net * 100) }))
+  const units = buildUnits(balances, rules);
+  const unitOf = (name: string) => units.find((u) => u.members.some((m) => m.name === name));
+
+  // 以「分」為單位運算避免浮點誤差，最後換回元；不到 1 元的零頭不用轉
+  const cents = new Map(
+    units.map((u) => [u.rep, Math.round(u.net) === 0 ? 0 : Math.sign(u.net) * Math.round(Math.abs(u.net) * 100)])
+  );
+
+  // 先處理指定對象：整筆轉給對象（或由對象付給他），差額併到對象身上
+  const routed: Transfer[] = [];
+  Object.entries(rules.routes).forEach(([who, target]) => {
+    const unit = unitOf(who);
+    const hub = unitOf(target);
+    if (!unit || !hub || unit === hub) return;
+    const c = cents.get(unit.rep) ?? 0;
+    cents.set(unit.rep, 0);
+    if (Math.abs(c) < 100) return;
+    cents.set(hub.rep, (cents.get(hub.rep) ?? 0) + c);
+    routed.push({
+      from: c < 0 ? unit.rep : hub.rep,
+      to: c < 0 ? hub.rep : unit.rep,
+      amount: Math.abs(c) / 100,
+      routedBy: unit.rep,
+    });
+  });
+
+  // 剩下的自動安排
+  const debtors = units
+    .map((u) => ({ name: u.rep, cents: -(cents.get(u.rep) ?? 0) }))
+    .filter((p) => p.cents > 0)
     .sort((a, b) => b.cents - a.cents);
-  const creditors = balances
-    .filter((p) => Math.round(p.net) > 0)
-    .map((p) => ({ name: p.name, cents: Math.round(p.net * 100) }))
+  const creditors = units
+    .map((u) => ({ name: u.rep, cents: cents.get(u.rep) ?? 0 }))
+    .filter((p) => p.cents > 0)
     .sort((a, b) => b.cents - a.cents);
 
-  const transfers: Transfer[] = [];
+  const auto: Transfer[] = [];
   let i = 0;
   let j = 0;
   while (i < debtors.length && j < creditors.length) {
     const pay = Math.min(debtors[i].cents, creditors[j].cents);
     if (pay >= 100) {
-      transfers.push({
-        from: debtors[i].name,
-        to: creditors[j].name,
-        amount: pay / 100,
-      });
+      auto.push({ from: debtors[i].name, to: creditors[j].name, amount: pay / 100 });
     }
     debtors[i].cents -= pay;
     creditors[j].cents -= pay;
@@ -118,5 +158,36 @@ export function computeSettlement(
     if (creditors[j].cents < 100) j += 1;
   }
 
-  return { balances, transfers, splitTotal, unassignedCount };
+  // 對象收了指定的錢還要再轉出去：標清楚多收的是要給誰的
+  const transfers = [...routed, ...auto];
+  routed.forEach((t) => {
+    if (t.routedBy !== t.from) return;
+    const out = transfers.filter((o) => o.from === t.to);
+    const ownDebt = Math.max(0, -(unitOf(t.to)?.net ?? 0));
+    const passed = out.reduce((sum, o) => sum + o.amount, 0) - ownDebt;
+    if (out.length === 0 || Math.round(passed) <= 0) return;
+    const incoming = transfers.filter((o) => o.to === t.to).length;
+    t.forward = { to: out.map((o) => o.to), amount: incoming === 1 ? passed : null };
+  });
+
+  return { balances, units, transfers, splitTotal, unassignedCount };
+}
+
+/** 依分組把每個人併成結算單位；沒指定代表時，由組內差額最大的人收付 */
+function buildUnits(balances: PersonBalance[], rules: SettleRules): SettleUnit[] {
+  const units: SettleUnit[] = [];
+  const done = new Set<string>();
+  balances.forEach((p) => {
+    if (done.has(p.name)) return;
+    const group = rules.groups.find((g) => g.members.includes(p.name));
+    const people = group ? balances.filter((b) => group.members.includes(b.name)) : [p];
+    people.forEach((b) => done.add(b.name));
+    const biggest = people.reduce((a, b) => (Math.abs(b.net) > Math.abs(a.net) ? b : a));
+    units.push({
+      rep: group?.rep || biggest.name,
+      members: people,
+      net: people.reduce((sum, b) => sum + b.net, 0),
+    });
+  });
+  return units;
 }

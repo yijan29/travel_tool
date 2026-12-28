@@ -43,6 +43,11 @@ import { normalizeItineraryCategory } from '../utils/categories';
 import { compressImageFile } from '../utils/imageCompress';
 import { joinNames, parseNames } from '../utils/split';
 import {
+  parseSettleRules,
+  renameInSettleRules,
+  serializeSettleRules,
+} from '../utils/settleRules';
+import {
   buildShareToken,
   clearShareLinkFromLocation,
   parseShareToken,
@@ -919,7 +924,11 @@ export function useTravelData() {
         joinNames(parseNames(names).map((n) => (n === oldName ? next : n)));
       const inTrip = <T extends { trip_id: string }>(row: T) => row.trip_id === tripId;
 
-      const trip: TripItem = { ...baseTrip, members: swap(baseTrip.members) };
+      const trip: TripItem = {
+        ...baseTrip,
+        members: swap(baseTrip.members),
+        settle_rules: renameInSettleRules(baseTrip.settle_rules, members, oldName, next),
+      };
       const expenses = data.expenses
         .filter(inTrip)
         .filter((e) => e.paid_by === oldName || parseNames(e.split_with).includes(oldName))
@@ -971,9 +980,12 @@ export function useTravelData() {
       const baseTrip = data.trips.find((t) => t.id === tripId);
       if (!baseTrip) return;
       const inTrip = <T extends { trip_id: string }>(row: T) => row.trip_id === tripId;
+      const remaining = parseNames(baseTrip.members).filter((n) => n !== name);
       const trip: TripItem = {
         ...baseTrip,
-        members: joinNames(parseNames(baseTrip.members).filter((n) => n !== name)),
+        members: joinNames(remaining),
+        // 少了一個人的組、指定跟他結算的規則都一起清掉
+        settle_rules: serializeSettleRules(parseSettleRules(baseTrip.settle_rules, remaining)),
       };
       // 個人記帳＝沒有分攤對象、由他付的紀錄
       const removedExpenses = data.expenses.filter(

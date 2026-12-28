@@ -143,6 +143,7 @@ const SHARED_TRIP_EDITABLE_FIELDS = [
   'end_date',
   'members',
   'expense_categories',
+  'settle_rules',
 ];
 
 function findRowTripId_(sheetName, id) {
@@ -469,7 +470,7 @@ function readSheetAsObjects_(sheetName) {
 
 // 後來新增的欄位：舊版試算表沒有這些表頭時，寫入前自動補在最右邊
 const OPTIONAL_COLUMNS = {
-  Trips: ['members', 'share_key', 'expense_categories'],
+  Trips: ['members', 'share_key', 'expense_categories', 'settle_rules'],
   Itinerary: ['sort_order', 'travel_min', 'time_zone', 'images', 'links', 'address'],
   Accommodations: ['images'],
   Expenses: ['paid_by', 'split_with'],

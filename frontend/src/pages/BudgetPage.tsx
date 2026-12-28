@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   CreditCard,
   Edit3,
-  HandCoins,
   Plus,
   Trash2,
   TrendingUp,
@@ -18,9 +16,10 @@ import type {
   PaymentMethod,
   TripItem,
 } from '../types/travel';
-import { computeSettlement, joinNames, parseNames } from '../utils/split';
+import { joinNames, parseNames } from '../utils/split';
 import { getDayNumForDate, getTripDayCount } from '../utils/tripDays';
 import { useRememberedTab } from '../hooks/useRememberedTab';
+import { SettlementCard } from '../components/SettlementCard';
 import { StickyDayBar } from '../components/StickyDayBar';
 import { CollapsibleFab } from '../components/CollapsibleFab';
 
@@ -268,12 +267,6 @@ export function BudgetPage({
     [expenses, members.length, currentMe]
   );
   const bookExpenses = book === 'personal' ? personalExpenses : splitExpenses;
-
-  // 分帳一律以整趟旅程計算，不受天數篩選影響；個人記帳不算進來
-  const settlement = useMemo(
-    () => computeSettlement(splitExpenses, members),
-    [splitExpenses, members]
-  );
 
   const filteredExpenses = useMemo(() => {
     if (filterDay === 'all') return bookExpenses;
@@ -546,100 +539,14 @@ export function BudgetPage({
         )}
       </div>
 
-      {/* Members & settlement (whole trip) */}
+      {/* 怎麼還錢、每人差額（整趟旅程） */}
       {book === 'split' && (
-      <section className="space-y-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-500">
-            <Users className="h-3.5 w-3.5" />
-            旅伴與分帳結算
-          </h3>
-          <span className="text-[11px] text-ink-400">全旅程 · 台幣計</span>
-        </div>
-
-
-        {members.length === 0 ? (
-          <p className="text-xs text-ink-500">
-            點左上角的旅程名稱，在「管理旅程」加入一起出遊的旅伴，記帳時就能選誰付錢、哪些人平分，這裡會自動算出每個人該出多少。
-          </p>
-        ) : (
-          <>
-            <div className="overflow-hidden rounded-xl border border-ink-100">
-              <table className="w-full text-xs">
-                <thead className="bg-ink-50 text-ink-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-semibold">旅伴</th>
-                    <th className="px-2 py-2 text-right font-semibold">已付</th>
-                    <th className="px-2 py-2 text-right font-semibold">應分攤</th>
-                    <th className="px-3 py-2 text-right font-semibold">差額</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {settlement.balances.map((p) => {
-                    const net = Math.round(p.net);
-                    return (
-                      <tr key={p.name} className="border-t border-ink-100">
-                        <td className="px-3 py-2 font-semibold text-ink-800">{p.name}</td>
-                        <td className="px-2 py-2 text-right font-mono text-ink-600">
-                          {formatTwd(p.paid)}
-                        </td>
-                        <td className="px-2 py-2 text-right font-mono text-ink-900">
-                          {formatTwd(p.share)}
-                        </td>
-                        <td
-                          className={`px-3 py-2 text-right font-mono font-bold ${
-                            net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-ink-400'
-                          }`}
-                        >
-                          {net > 0 ? '+' : net < 0 ? '−' : ''}
-                          {formatTwd(Math.abs(net))}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-[11px] text-ink-400">
-              差額 = 已付 − 應分攤；正數代表要收回，負數代表要補給別人。
-            </p>
-
-            <div className="space-y-1.5">
-              <h4 className="inline-flex items-center gap-1 text-xs font-bold text-ink-700">
-                <HandCoins className="h-3.5 w-3.5" />
-                怎麼還錢
-              </h4>
-              {settlement.transfers.length === 0 ? (
-                <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">
-                  {settlement.splitTotal > 0 ? '目前大家都打平了 🎉' : '還沒有可以分帳的紀錄'}
-                </p>
-              ) : (
-                settlement.transfers.map((t) => (
-                  <div
-                    key={`${t.from}-${t.to}`}
-                    className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-xs"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink-800">
-                      {t.from}
-                      <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
-                      {t.to}
-                    </span>
-                    <span className="font-mono font-bold text-amber-800">
-                      {formatTwd(t.amount)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {settlement.unassignedCount > 0 && (
-              <p className="text-[11px] text-amber-700">
-                有 {settlement.unassignedCount} 筆沒有指定付款人或分攤對象，沒有算進結算；點明細的編輯補上即可。
-              </p>
-            )}
-          </>
-        )}
-      </section>
+        <SettlementCard
+          members={members}
+          expenses={splitExpenses}
+          rulesText={activeTrip.settle_rules}
+          onSaveRules={(settle_rules) => void onUpdateTrip({ ...activeTrip, settle_rules })}
+        />
       )}
 
       {/* Day filter pills（往下捲時換成固定在頂端的精簡 Day 列） */}
