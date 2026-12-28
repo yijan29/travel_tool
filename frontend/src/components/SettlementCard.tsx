@@ -136,7 +136,7 @@ function GroupsSheet({
 
   return (
     <Sheet title="誰要一起結算？" onClose={onClose}>
-      <p className="mb-3 text-xs text-ink-500">同一組的人互相欠的錢會先抵掉，對外當一個人算。</p>
+      <p className="mb-3 text-xs text-ink-500">同一組對外當一個人算，由代表收付；組內誰給誰會另外列出。</p>
       <div className="space-y-3">
         {groups.map((g, idx) => (
           <div key={idx} className="rounded-xl border border-ink-200 p-3">
@@ -427,8 +427,10 @@ export function SettlementCard({ members, expenses, rulesText, onSaveRules }: Se
             {settlement.splitTotal === 0
               ? '還沒有可以分帳的紀錄'
               : units.length === 1
-                ? '大家都在同一組，不用轉帳'
-                : '目前大家都打平了 🎉'}
+                ? '大家都在同一組，看下面的組內就好'
+                : units.some((u) => u.inner.length > 0)
+                  ? '各組之間已經打平，只剩組內的'
+                  : '目前大家都打平了 🎉'}
           </p>
         )}
         {transfers.map((t) => {
@@ -469,6 +471,28 @@ export function SettlementCard({ members, expenses, rulesText, onSaveRules }: Se
             </button>
           );
         })}
+        {/* 組內誰給誰：代表對外收付之後，組裡的人再互相補齊 */}
+        {units
+          .filter((u) => u.members.length > 1)
+          .map((u) => (
+            <div key={unitLabel(u)} className="rounded-xl border border-ink-200 px-3 py-2.5 text-xs">
+              <p className="text-[11px] font-semibold text-ink-500">「{unitLabel(u)}」組內</p>
+              {u.inner.length === 0 && <p className="mt-1 text-ink-500">不用互相給錢</p>}
+              {u.inner.map((t) => (
+                <p
+                  key={`${t.from}-${t.to}`}
+                  className="mt-1 flex items-center justify-between gap-2 font-semibold text-ink-800"
+                >
+                  <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+                    {t.from}
+                    <ArrowRight className="h-3.5 w-3.5 text-ink-400" aria-label="付給" />
+                    {t.to}
+                  </span>
+                  <span className="shrink-0 font-mono font-bold">{formatTwd(t.amount)}</span>
+                </p>
+              ))}
+            </div>
+          ))}
         {idleRoutes.map(([from, to]) => {
           const a = unitOf(from);
           const b = unitOf(to);
