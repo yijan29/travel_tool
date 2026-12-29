@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import {
   buildGoogleMapsDirectionsUrl,
   normalizePlaceQuery,
@@ -36,8 +36,24 @@ export function saveMapApp(app: MapApp): void {
   window.dispatchEvent(new CustomEvent(MAP_APP_EVENT));
 }
 
-/** 讀取目前的導航 App 偏好；任何一處切換，所有畫面同步更新 */
+/** Naver Map 只有韓國的地圖資料，其他國家的旅程一律用 Google */
+export function isNaverCountry(countryCode: string): boolean {
+  return countryCode.trim().toLowerCase() === 'kr';
+}
+
+/** 目前的旅程能不能用 Naver Map（由 App 依旅程國家提供） */
+export const NaverAvailableContext = createContext(false);
+
+export function useNaverAvailable(): boolean {
+  return useContext(NaverAvailableContext);
+}
+
+/**
+ * 讀取目前的導航 App；任何一處切換，所有畫面同步更新。
+ * 不在韓國的旅程固定回傳 Google，但不改掉存好的選擇，切回韓國旅程時照舊。
+ */
 export function useMapApp(): [MapApp, (app: MapApp) => void] {
+  const naverAvailable = useNaverAvailable();
   const [app, setApp] = useState<MapApp>(loadMapApp);
   useEffect(() => {
     const sync = () => setApp(loadMapApp());
@@ -48,7 +64,7 @@ export function useMapApp(): [MapApp, (app: MapApp) => void] {
       window.removeEventListener('storage', sync);
     };
   }, []);
-  return [app, saveMapApp];
+  return [naverAvailable ? app : 'google', saveMapApp];
 }
 
 function hasCoord(lat?: number | null, lng?: number | null): lat is number {

@@ -30,6 +30,7 @@ import { NotebookPage } from './pages/NotebookPage';
 import { BudgetPage } from './pages/BudgetPage';
 import { PhraseCards } from './components/PhraseCards';
 import type { TabKey } from './types/travel';
+import { isNaverCountry, NaverAvailableContext } from './utils/mapApp';
 import { checkForAppUpdate } from './utils/pwaUpdate';
 
 const TAB_TITLES: Record<TabKey, string> = {
@@ -149,6 +150,7 @@ export function App() {
   }
 
   return (
+    <NaverAvailableContext.Provider value={isNaverCountry(activeTrip.country_code)}>
     <div className="min-h-screen bg-ink-50 pb-24">
       {/* Sticky App Header with Multi-Trip Switcher */}
       <header className="sticky top-0 z-20 border-b-2 border-ink-900 bg-brand-700 text-white">
@@ -438,6 +440,7 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <BottomNav activeTab={activeTab} onChange={setActiveTab} />
     </div>
+    </NaverAvailableContext.Provider>
   );
 }
 

@@ -23,6 +23,7 @@ import {
 import { AddPlacePanel } from '../components/AddPlacePanel';
 import { CollapsibleFab } from '../components/CollapsibleFab';
 import { MapAppToggle } from '../components/MapAppToggle';
+import { useNaverAvailable } from '../utils/mapApp';
 import { NavLink } from '../components/NavLink';
 import type { AccommodationItem, ItineraryItem, PoiItem, TripItem } from '../types/travel';
 import {
@@ -384,6 +385,7 @@ export function MapPoiPage({
   onUpdateItineraryBatch,
   onInsertItinerary,
 }: MapPoiPageProps) {
+  const naverAvailable = useNaverAvailable();
   const [categoryFilter, setCategoryFilter] = useState<string>('全部');
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(null);
   // 換到別的分頁再回來，停在上次選的圖層
@@ -617,13 +619,15 @@ export function MapPoiPage({
   return (
     // 底部留白，最後一張卡片的按鈕才不會被浮動的地圖切換蓋住
     <div className="space-y-4 pb-12">
-      {/* 地圖切換浮在右下角，捲到哪都切得到；和行程頁 ＋ 旁邊的位置一樣 */}
+      {/* 地圖切換浮在右下角，捲到哪都切得到；只有韓國旅程需要 Naver，其他國家不顯示 */}
+      {naverAvailable && (
       <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 mx-auto flex max-w-xl justify-end px-4 safe-bottom">
         {/* 和行程頁 ＋ 下方的切換對齊；可以往下收起（和行程、記帳頁一起） */}
         <CollapsibleFab>
           <MapAppToggle floating className="pointer-events-auto" />
         </CollapsibleFab>
       </div>
+      )}
 
       {/* Day switcher（往下捲時換成固定在頂端的精簡 Day 列） */}
       <StickyDayBar

@@ -148,7 +148,9 @@ Maps JavaScript API 由 `@googlemaps/js-api-loader` 載入，與地圖頁的 `@v
 
 ## 導航 App 切換
 
-使用者可在畫面上切換導航要開 Google 或 Naver，選擇存在 localStorage（key：`my_travel_pwa_map_app_v1`），預設為 Google。切換鈕位置：
+只有國家設為韓國（`country_code` 為 `kr`）的旅程才會出現切換鈕。其他國家一律開 Google Maps，之前選過 Naver 也一樣，切回韓國旅程時會恢復原本的選擇。
+
+韓國旅程可在畫面上切換導航要開 Google 或 Naver，選擇存在 localStorage（key：`my_travel_pwa_map_app_v1`），預設為 Google。切換鈕位置：
 
 - 行程頁：上方「單日時間軸、每週總覽、住宿」那一排右側。
 - 地圖頁：推薦景點池標題旁。
@@ -192,7 +194,9 @@ flowchart TD
     classDef decision fill:#FEF3C7,stroke:#F59E0B,color:#78350F,stroke-width:2px;
     classDef success fill:#DCFCE7,stroke:#22C55E,color:#14532D,stroke-width:2px,rx:8px;
 
-    Start(["點擊導航按鈕"]):::startEnd --> App{"目前選擇的地圖 App?"}:::decision
+    Start(["點擊導航按鈕"]):::startEnd --> Korea{"是韓國旅程嗎?"}:::decision
+    Korea -->|"否"| G
+    Korea -->|"是"| App{"目前選擇的地圖 App?"}:::decision
     App -->|"Google"| G["開啟 Google Maps Directions 網址"]:::success
     App -->|"Naver"| Lookup["用 Google 查韓文名稱、電話、地址與座標<br/>已快取則略過"]:::process
     Lookup --> Device{"是手機嗎?"}:::decision

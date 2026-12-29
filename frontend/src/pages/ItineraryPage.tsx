@@ -41,6 +41,7 @@ import {
 import { PlaceLink } from '../components/PlaceLink';
 import { CollapsibleFab } from '../components/CollapsibleFab';
 import { MapAppToggle } from '../components/MapAppToggle';
+import { useNaverAvailable } from '../utils/mapApp';
 import { NavLink } from '../components/NavLink';
 import { ImageThumbStrip } from '../components/ImageAttachments';
 import { isStayItem, ItineraryModal } from '../components/ItineraryModal';
@@ -268,6 +269,7 @@ export function ItineraryPage({
   onDeleteStay,
   onUploadStayImage,
 }: ItineraryPageProps) {
+  const naverAvailable = useNaverAvailable();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null);
   // 浮動 ＋ 先跳出選單：新增行程或新增住宿
@@ -451,7 +453,8 @@ export function ItineraryPage({
               </button>
             </div>
           )}
-          {/* ＋ 在上、地圖切換在正下方；可以往下收起（和地圖、記帳頁一起） */}
+          {/* ＋ 在上、地圖切換（只有韓國旅程）在正下方；可以往下收起（和地圖、記帳頁一起） */}
+          {(viewMode !== 'stays' || naverAvailable) && (
           <CollapsibleFab onCollapse={() => setAddMenuOpen(false)}>
           {viewMode !== 'stays' && (
           <button
@@ -466,8 +469,9 @@ export function ItineraryPage({
             <Plus className={`h-7 w-7 transition-transform ${addMenuOpen ? 'rotate-45' : ''}`} />
           </button>
           )}
-          <MapAppToggle floating className="pointer-events-auto" />
+          {naverAvailable && <MapAppToggle floating className="pointer-events-auto" />}
           </CollapsibleFab>
+          )}
       </div>
 
       {/* Dual Timezone Bar */}
